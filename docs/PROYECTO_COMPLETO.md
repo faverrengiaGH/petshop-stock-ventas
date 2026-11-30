@@ -464,6 +464,13 @@ flowchart LR
   5. Publica el evento Kafka `stock.ajustado` (y `stock.bajo` si cruza el umbral).
 - **Excepciones:** `4.E1` El producto no tiene lotes activos con saldo > 0. `4.E2` El usuario cancela la confirmación.
 
+### CU-25 – Consultar ventas de sucursal (v1.0 — Nuevo)
+- **Dependencias:** `CU-02`, `CU-03`.
+- **Actor:** Encargado (exclusivamente su propia sucursal) o Administrador (cualquier sucursal propia).
+- **Precondición:** Usuario autenticado en una sucursal activa.
+- **Descripción:** Permite consultar el listado cronológico de ventas registradas en la sucursal, filtrar por fecha o producto y ver el detalle de ítems (`formato`, `cantidad`, `kg_descontados`, `subtotal` y `total`).
+- **Reglas de negocio:** `RN-25-1` El Encargado solo puede visualizar ventas pertenecientes a su `id_sucursal`; nunca las de otras sucursales. `RN-25-2` Las ventas se ordenan de la más reciente a la más antigua.
+
 ---
 
 # ETAPA 4 — DISEÑO (RECONSTRUIDO)

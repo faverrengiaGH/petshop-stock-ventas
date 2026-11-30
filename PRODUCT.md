@@ -12,7 +12,7 @@ Sistema comercial SaaS multi-cliente para pequeñas y medianas cadenas de tienda
 | Rol | Alcance | Dispositivo principal |
 | --- | --- | --- |
 | **Administrador (Dueño/Cliente)** | Opera múltiples sucursales dentro de su `ORGANIZACION`. Crea/edita/da de baja sucursales y encargados. Edita precios/productos por sucursal. Consulta stock, valorización FIFO y reportes consolidados. | Web o Móvil (Expo) |
-| **Encargado** | Opera exclusivamente dentro de la `SUCURSAL` a la que está asignado. Registra ventas (bolsa o kg), aplica cierre/terminación de bolsa, ingresa lotes de mercadería, edita precios/productos de su sucursal, registra gastos fijos y gestiona anotaciones. | Móvil Android/iOS o Web (Expo) |
+| **Encargado** | Opera exclusivamente dentro de la `SUCURSAL` a la que está asignado. Registra y consulta ventas de su sucursal (bolsa o kg), aplica cierre/terminación de bolsa, ingresa lotes de mercadería, edita precios/productos de su sucursal, registra gastos fijos y gestiona anotaciones. | Móvil Android/iOS o Web (Expo) |
 
 ## 4. Reglas Fundamentales del Dominio
 1. **Stock unificado en kilogramos (`kg`):** todo lote y stock disponible se almacena en `kg`. Al vender una bolsa cerrada, se descuentan `peso_bolsa_kg` kg.
