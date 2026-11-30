@@ -17,6 +17,7 @@ flowchart TD
     subgraph Encargado["Flujo Encargado (1 Sucursal)"]
         TabsEnc --> E1["S02: Nueva Venta - POS (CU-03)"]
         E1 -->|Extensión| E1b["S03: Dialog Terminar Bolsa (CU-24)"]
+        E1 -->|Historial| E1c["S02b: Ventas de Sucursal (CU-25)"]
         TabsEnc --> E2["S04: Stock de Sucursal (CU-05)"]
         E2 --> E2a["S05: Detalle Producto y Precios (CU-23, CU-06, CU-09)"]
         E2 --> E2b["S06: Ingreso de Mercadería / Inicial (CU-04)"]
