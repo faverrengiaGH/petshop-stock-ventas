@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"/>
+<title>Sistema de Gestión de Ventas y Stock — Pet Shops (v2.0)</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.2pt; line-height: 1.48; color: #1e293b; }
+  .doc-header { border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; font-size: 8.5pt; color: #475569; font-weight: 600; }
+  h1 { font-size: 17pt; color: #1e3a8a; margin: 18px 0 8px; }
+  h1.stage-title { border-top: 2px solid #1e3a8a; border-bottom: 2px solid #1e3a8a; padding: 8px 0; text-align: center; page-break-before: always; margin-top: 24px; }
+  h2 { font-size: 13pt; color: #1d4ed8; margin: 16px 0 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }
+  h3 { font-size: 11pt; color: #0f172a; margin: 12px 0 4px; }
+  p { margin: 5px 0 8px; text-align: justify; }
+  ul, ol { margin: 4px 0 10px 20px; padding: 0; }
+  li { margin-bottom: 3px; }
+  code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-family: Consolas, monospace; font-size: 9pt; color: #0f172a; }
+  blockquote { background: #eff6ff; border-left: 4px solid #1d4ed8; margin: 10px 0; padding: 8px 12px; font-size: 9.5pt; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 8.8pt; }
+  tr { page-break-inside: avoid; }
+  th { background: #1e3a8a; color: #ffffff; text-align: left; padding: 6px 8px; font-weight: 600; }
+  td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  hr { border: none; border-top: 1px solid #cbd5e1; margin: 14px 0; }
+  .diagram-box { margin: 14px 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; page-break-inside: avoid; }
+  .diagram-title { font-size: 10pt; font-weight: 700; color: #1e3a8a; margin-bottom: 8px; text-align: center; }
+</style></head><body>
+<div class="doc-header">
+  <span>INSTITUTO DE ESTUDIOS SUPERIORES DE SANTA FE | TÉCNICO SUPERIOR EN DESARROLLO DE SOFTWARE</span>
+  <span>Práctica Profesionalizante 2 — v2.0</span>
+</div>
+<h1>INSTITUTO DE ESTUDIOS SUPERIORES DE SANTA FE</h1>
+<h2>Técnico Superior en Desarrollo de Software — Práctica Profesionalizante 2</h2>
+<p><strong>Proyecto:</strong> Sistema de Gestión de Ventas y Stock para Tienda de Alimentos para Mascotas</p>
+<p><strong>Autores:</strong> Lasso Valentín, Verrengia Fausto</p>
+<p><strong>Año:</strong> 2026 — <strong>Versión 2.0 (Especificación Reconstruida)</strong></p>
+<hr/>
+<h1 class="stage-title">ETAPA 1 — PLANTEAMIENTO DEL PROBLEMA</h1>
+<h2>1. Identificación de la Organización</h2>
+<p>El presente proyecto no se encuentra vinculado a una empresa u organismo público en particular, sino que surge como respuesta a una necesidad real y frecuente en el sector del comercio minorista especializado en alimentos para mascotas (pet shops). Este tipo de negocio se caracteriza por manejar una amplia variedad de productos con diferentes formatos de venta —bolsa cerrada o fraccionada por kilogramo—, múltiples sucursales y una rotación constante de inventario.</p>
+<p>El sistema está orientado a pequeñas y medianas cadenas de tiendas de alimentos para mascotas que buscan modernizar y automatizar sus procesos internos de venta y control de inventario. Se plantea como una solución <strong>SaaS multi-cliente (<code>ORGANIZACION</code>)</strong>, donde cada cadena cliente abarca entre <strong>2 y 10 sucursales</strong>, operando de forma híbrida tanto desde <strong>dispositivos móviles</strong> como desde <strong>navegador web</strong>.</p>
+<h2>2. Breve Resumen del Proyecto</h2>
+<p>Se propone el desarrollo de una <strong>aplicación híbrida nativa/web</strong> para la gestión integral de ventas y stock en sucursales de tiendas de alimentos para mascotas, junto con un panel de administración multi-sucursal. La solución reemplaza los métodos manuales o informales (planillas, anotaciones en papel, cálculos con calculadora) por un sistema ágil, centralizado y accesible desde teléfonos Android/iOS y PC/navegador web.</p>
+<p>El sistema permitirá registrar ventas en tiempo real en formatos <strong>bolsa cerrada</strong> o <strong>fraccionado por kg</strong> (normalizando internamente todo el stock a kilogramos), gestionar el cierre físico de bolsas abiertas (<em>&quot;Terminar bolsa&quot;</em>), calcular automáticamente márgenes de ganancia mediante <strong>valorización FIFO</strong>, procesar eventos de stock de manera continua mediante <strong>Apache Kafka</strong> y generar reportes mensuales y consolidados para la toma de decisiones estratégicas.</p>
+<h2>3. Justificación</h2>
+<h3>3.1 Definición del Problema</h3>
+<p>Según la clasificación de situaciones problemáticas, esta iniciativa se encasilla en una <strong>necesidad de mejora de procesos existentes</strong>. Los negocios del sector ya operan, pero lo hacen de manera ineficiente, con procesos manuales, propensos a errores y sin visibilidad centralizada del negocio. No se trata de una situación de crisis, sino de una oportunidad de optimización mediante la digitalización.</p>
+<h3>3.2 Tipo de Problema</h3>
+<p>El problema se clasifica como un problema operativo-administrativo con impacto directo en la rentabilidad del negocio. Esto se debe a que:</p>
+<ul>
+<li>La gestión manual del stock provoca pérdidas por discrepancias entre el inventario real y el registrado (especialmente al fraccionar bolsas por peso).</li>
+<li>La falta de control de precios y márgenes dificulta identificar productos rentables.</li>
+<li>La ausencia de reportes automáticos impide una toma de decisiones ágil y basada en datos.</li>
+<li>La gestión por sucursales de forma aislada genera inconsistencias y retrabajos para el dueño.</li>
+</ul>
+<h3>3.3 Deficiencias y Debilidades a Cubrir</h3>
+<ul>
+<li><strong>Ausencia de un sistema digital de registro de ventas:</strong> las operaciones se realizan a mano o con planillas genéricas, generando lentitud y errores de cálculo.</li>
+<li><strong>Falta de control de stock en tiempo real:</strong> no existe visibilidad actualizada del inventario disponible en cada sucursal ni alertas de reposición.</li>
+<li><strong>Ausencia de cálculo automático de márgenes:</strong> los dueños deben calcular manualmente la ganancia por producto ante cambios constantes de precios de compra.</li>
+<li><strong>Inexistencia de reportes de gestión:</strong> no hay información consolidada sobre productos más vendidos, evolución de ventas ni comparativos entre sucursales.</li>
+<li><strong>Falta de sincronización de visibilidad entre sucursales:</strong> cada local opera de manera independiente (sin transferencias físicas entre sí), pero el dueño carece de una visión unificada continua del negocio.</li>
+</ul>
+<h2>4. Objetivos</h2>
+<h3>4.1 Objetivo General</h3>
+<p>Desarrollar una aplicación híbrida (móvil nativa y web) con backend centralizado y arquitectura orientada a eventos que permita a pequeñas y medianas cadenas de tiendas de alimentos para mascotas gestionar de forma ágil, precisa y en tiempo real sus operaciones de venta, control de inventario en kilogramos, precios por sucursal y análisis de rentabilidad.</p>
+<h3>4.2 Objetivos Específicos</h3>
+<ul>
+<li>Implementar un módulo de registro de ventas rápido que soporte venta en bolsa cerrada y fraccionada por kilogramo, normalizando el descuento de stock a una única unidad base (<code>kg</code>) e incorporando el cierre de bolsa (<em>&quot;Terminar bolsa&quot;</em>) para saldar mermas reales.</li>
+<li>Desarrollar un sistema de gestión de stock por sucursal con actualización transaccional ante compras, ventas y ajustes, soportando carga de stock inicial al comienzo de un mes.</li>
+<li>Incorporar el cálculo automático del margen de ganancia y valorización de inventario mediante el método <strong>FIFO</strong> basado en lotes.</li>
+<li>Permitir la configuración independiente de precios de venta y umbrales de stock mínimo por sucursal, editable tanto por el Encargado como por el Administrador.</li>
+<li>Generar reportes mensuales por sucursal y reportes consolidados multi-sucursal para el Administrador.</li>
+<li>Procesar eventos de stock, ventas, ajustes y gastos de forma continua mediante <strong>Apache Kafka</strong> para mantener alertas y proyecciones actualizadas en toda la organización.</li>
+</ul>
+<h2>5. Beneficios Esperados</h2>
+<h3>5.1 Beneficios Operativos</h3>
+<ul>
+<li>Reducción significativa del tiempo dedicado al registro de ventas gracias a una interfaz ágil optimizada para móvil y web.</li>
+<li>Eliminación de errores humanos en el control de stock, conversión bolsa/kg y cálculo de márgenes.</li>
+<li>Acceso inmediato al estado del inventario de cada sucursal desde cualquier dispositivo autorizado.</li>
+</ul>
+<h3>5.2 Beneficios Estratégicos</h3>
+<ul>
+<li>Disponibilidad de información actualizada para la toma de decisiones: qué productos reponer, cuáles son más rentables, cuándo realizar promociones sin vender por debajo del costo real.</li>
+<li>Visión unificada del negocio entre todas las sucursales de la cadena.</li>
+<li>Arquitectura multi-cliente escalable a nuevas cadenas y nuevas sucursales sin rediseño.</li>
+</ul>
+<h3>5.3 Beneficios para el Usuario Final</h3>
+<ul>
+<li>Interfaz intuitiva y sin fricción que no requiere capacitación extensa para el personal de ventas.</li>
+<li>Accesibilidad multiplataforma (smartphone en mostrador y navegador web en administración).</li>
+</ul>
+<h2>6. Alcances del Proyecto</h2>
+<h3>6.1 Lo que el Sistema Incluye</h3>
+<ul>
+<li><strong>Aplicación híbrida nativa/web (Frontend)</strong> con <strong>React Native + Expo</strong> para operación de ventas, stock, anotaciones, gastos fijos y panel de administración multi-sucursal.</li>
+<li><strong>Backend centralizado (Node.js + Express + Prisma + MySQL)</strong> con aislamiento multi-cliente (<code>ORGANIZACION</code>) y autenticación JWT.</li>
+<li><strong>Bus de eventos (Apache Kafka)</strong> para procesamiento continuo de eventos de ventas, ingresos, mermas, alertas de stock bajo y consolidación.</li>
+<li><strong>Módulo de administración y provisionamiento:</strong> cuentas de <code>ADMINISTRADOR</code> creadas por el equipo proveedor al comercializar el servicio; gestión de <code>SUCURSALES</code> y cuentas de <code>ENCARGADO</code> por parte del <code>ADMINISTRADOR</code>.</li>
+<li><strong>Módulo de ventas:</strong> registro en tiempo real con soporte para bolsa cerrada y fraccionado por kg, conversión automática a kg y extensión para <em>&quot;Terminar bolsa&quot;</em>.</li>
+<li><strong>Módulo de stock y precios:</strong> catálogo por organización con <code>peso_bolsa_kg</code>, configuración de precios y stock mínimo por sucursal, registro de lotes (incluyendo lote de stock inicial al inicio del mes) y mermas (<code>AJUSTE_STOCK</code>).</li>
+<li><strong>Módulo de reportes:</strong> resumen mensual por sucursal y vistas consolidadas de ventas, top 5 productos, gastos fijos y rentabilidad neta.</li>
+</ul>
+<h3>6.2 Lo que el Sistema NO Incluye (Fuera del Alcance)</h3>
+<ul>
+<li>Integración con sistemas de facturación electrónica o AFIP.</li>
+<li>Gestión de clientes o programa de fidelización.</li>
+<li>Gestión de recursos humanos o nóminas.</li>
+<li>Integración con plataformas de e-commerce o ventas online.</li>
+<li>Módulo contable o financiero avanzado.</li>
+<li>Gestión de proveedores o vencimientos de mercadería.</li>
+<li>Escaneo de códigos de barras e ingreso de ventas por voz (evaluados en investigación, diferidos fuera del MVP).</li>
+<li>Transferencias directas de stock físico entre sucursales.</li>
+</ul>
+<h3>6.3 Restricciones Técnicas</h3>
+<ul>
+<li>El desarrollo se realizará íntegramente en <strong>TypeScript / JavaScript</strong> (frontend y backend).</li>
+<li>La aplicación estará disponible de forma <strong>híbrida para dispositivos móviles (Android/iOS) y Web</strong> mediante Expo.</li>
+<li>El sistema requerirá conectividad a internet para operar contra el backend centralizado y sincronizar eventos entre sucursales.</li>
+<li>No existe auto-registro público de usuarios; todo acceso es provisionado.</li>
+</ul>
+<h2>7. Stack Tecnológico</h2>
+<h3>7.1 Frontend — React Native + Expo (Nativo + Web)</h3>
+<p>React Native con Expo permite compilar aplicaciones móviles nativas (Android/iOS) y aplicación Web (<code>react-native-web</code> / Expo Router) desde un único código base en TypeScript/React, compartiendo componentes y contratos de API entre la app del encargado y el panel del administrador.</p>
+<h3>7.2 Backend — Node.js + Express</h3>
+<p>Node.js con Express expone la API REST sobre HTTPS, ejecuta las validaciones de negocio, aplica el aislamiento multi-cliente por <code>id_organizacion</code>, resuelve las transacciones FIFO sobre MySQL y produce eventos hacia Apache Kafka.</p>
+<h3>7.3 Mensajería y Eventos — Apache Kafka</h3>
+<p>Apache Kafka actúa como bus de eventos distribuido para manejar de forma continua los eventos de stock, ventas, ajustes de merma, alertas de stock bajo y recálculo de métricas consolidadas entre las sucursales de cada organización, utilizando <code>id_sucursal</code> como clave de partición.</p>
+<h3>7.4 Base de Datos — MySQL (edición Community) + Prisma ORM</h3>
+<p>MySQL garantiza consistencia transaccional ACID indispensable para descontar lotes FIFO y registrar ventas de forma atómica. Se integra mediante <strong>Prisma ORM</strong> para migraciones versionadas y consultas tipadas.</p>
+<h3>7.5 Resumen del Stack</h3>
+<ul>
+<li><strong>Frontend (Híbrido Nativo + Web):</strong> React Native + Expo (TypeScript)</li>
+<li><strong>Backend (API REST + Workers):</strong> Node.js + Express (TypeScript)</li>
+<li><strong>Mensajería / Eventos:</strong> Apache Kafka</li>
+<li><strong>Base de Datos:</strong> MySQL Community + Prisma ORM</li>
+</ul>
+<hr/>
+<h1 class="stage-title">ETAPA 2 — INVESTIGACIÓN</h1>
+<h2>8. Investigación de Mercado</h2>
+<h3>App más popular – Stock e Inventario Simple</h3>
+<p><strong>Descripción:</strong> Aplicación orientada a mantener el inventario al día en pequeños almacenes, tiendas o negocios comerciales, permitiendo exportar datos a Excel o Google Drive para reportes.</p>
+<p><strong>Características generales:</strong></p>
+<ol>
+<li>Fácil ingreso de datos, manual o importando Excel.</li>
+<li>Manejo de imágenes por producto.</li>
+<li>Organización en carpetas y grupos de forma ilimitada.</li>
+<li>Escaneo de códigos de barra con la cámara del teléfono.</li>
+<li>Seguimiento de clientes y proveedores.</li>
+<li>Seguimiento de múltiples sucursales.</li>
+<li>Notificación de cantidades mínimas en tiempo real.</li>
+<li>Reportes de ingresos, márgenes y marcadores.</li>
+<li>Seguimiento de ventas diarias por producto o cliente.</li>
+<li>Exportación e importación de Excel.</li>
+<li>Respaldo en Google Drive.</li>
+</ol>
+<p><strong>Destacable:</strong> La app se centra en productos por unidad y no resuelve la venta fraccionada por kilogramo ni la valorización FIFO por lotes. Además, los usuarios reportaron pérdida de acceso a sus cuentas por falta de soporte en suscripciones pagas.</p>
+<h2>9. Preguntas para Entrevistas (Abiertas)</h2>
+<p>Se diseñó un cuestionario abierto estructurado en 7 ejes:</p>
+<ul>
+<li><strong>9.1 Organización del Personal y Distribución de Tareas:</strong> cantidad de personas, turnos, tareas habituales, decisiones compartidas.</li>
+<li><strong>9.2 Gestión de Ventas:</strong> datos manejados, registro manual/digital, venta por peso/fracción, cálculo de precio final y ganancia, frecuencia de cambios de precio, errores comunes.</li>
+<li><strong>9.3 Manejo de Stock e Inventario:</strong> datos numéricos, cálculo de stock disponible, frecuencia de inventario, mínimos de reposición, demoras, faltantes, conexión entre sucursales.</li>
+<li><strong>9.4 Compras e Ingreso de Mercadería:</strong> registro de facturas/pagos, vencimientos, control de cantidades, cambios de precio de compra.</li>
+<li><strong>9.5 Gestión de Proveedores:</strong> datos de contacto, múltiples proveedores, criterio de compra.</li>
+<li><strong>9.6 Herramientas Tecnológicas y Sistema Actual:</strong> incomodidades, errores frecuentes, dispositivos disponibles, experiencia con apps previas.</li>
+<li><strong>9.7 Necesidades y Expectativas para la Nueva Aplicación:</strong> funcionalidades básicas, automatizaciones, información prioritaria, claridad visual.</li>
+</ul>
+<h2>10. Entrevista Transcrita - Preguntas y Respuestas</h2>
+<ul>
+<li><strong>Fecha:</strong> 07-05-2026 | <strong>Hora:</strong> 20:00 | <strong>Duración:</strong> 00:45 hs</li>
+<li><strong>Responsable:</strong> Fulano Pérez | <strong>Cargo:</strong> Encargado</li>
+</ul>
+<h3>10.1 Tema 1: Organización del Personal y Distribución de Tareas</h3>
+<ol>
+<li><strong>¿Cuántas personas trabajan en su tienda? ¿Tienen turnos fijos o rotativos?</strong></li>
+</ol>
+<p>Trabajo normalmente yo solo, y son turnos fijos. Mañana y tarde, y normalmente solo.</p>
+<ol>
+<li><strong>¿Qué tareas realiza habitualmente dentro del negocio?</strong></li>
+</ol>
+<p>Manejo todo el negocio. Compras, ventas, atención al cliente, cobranza, costos, pagos de impuestos y pagos a proveedores. Todo pasa por mí.</p>
+<ol>
+<li><strong>¿Hay alguna tarea específica de la que no se ocupe?</strong></li>
+</ol>
+<p>No, en general hago todas las tareas, incluso las decisiones las tomo yo.</p>
+<ol>
+<li><strong>¿Comparte tareas con alguien?</strong></li>
+</ol>
+<p>Comparto tareas con el dueño del negocio. Semanalmente o cada quince días le paso datos sobre ventas, estadísticas y cómo viene funcionando el negocio.</p>
+<h3>10.2 Tema 2: Gestión de Ventas</h3>
+<ol>
+<li><strong>¿Qué datos maneja durante una venta?</strong></li>
+</ol>
+<p>Primero priorizo mucho la atención al cliente. Después manejo los márgenes de ganancia y el precio final. Tomo el precio de compra con impuestos incluidos y le agrego un porcentaje.</p>
+<ol>
+<li><strong>¿Cómo registra actualmente las ventas? ¿Manual, digital o ambas?</strong></li>
+</ol>
+<p>Mayormente es manual. Algunas cosas las hago digitales, pero primero todo pasa manualmente y después traslado los datos a lo digital.</p>
+<ol>
+<li><strong>¿Qué datos registra cuando hace la venta?</strong></li>
+</ol>
+<p>Hago un total de venta. Después digitalmente discrimino qué producto vendí y separo automáticamente la ganancia.</p>
+<ol>
+<li><strong>¿Cómo lleva el registro de los productos vendidos por peso o fracción?</strong></li>
+</ol>
+<p>No lo estoy haciendo por kilo. Me manejo más por experiencia y estimación.</p>
+<ol>
+<li><strong>¿Cómo calcula el precio final y la ganancia?</strong></li>
+</ol>
+<p>Tengo definido un margen mínimo dependiendo del producto y la marca.</p>
+<ol>
+<li><strong>¿Los precios cambian con frecuencia?</strong></li>
+</ol>
+<p>Sí, cambian mucho y los proveedores suelen avisar con anticipación.</p>
+<ol>
+<li><strong>¿Qué información necesita consultar rápidamente durante una venta?</strong></li>
+</ol>
+<p>El costo de la mercadería.</p>
+<ol>
+<li><strong>¿Qué problemas o errores suelen ocurrir durante el proceso de venta?</strong></li>
+</ol>
+<p>Principalmente la desorganización.</p>
+<h3>10.3 Tema 3: Manejo de Stock e Inventario</h3>
+<ol>
+<li><strong>¿Qué datos numéricos maneja actualmente en su inventario?</strong></li>
+</ol>
+<p>No manejo inventario formal, me manejo visualmente.</p>
+<ol>
+<li><strong>¿Cómo calcula el stock disponible?</strong></li>
+</ol>
+<p>Lo hago visualmente y revisando facturas.</p>
+<ol>
+<li><strong>¿Cada cuánto tiempo realiza inventario?</strong></li>
+</ol>
+<p>No tengo un control formal ni registros.</p>
+<ol>
+<li><strong>¿Qué dificultades genera no tener un registro formal?</strong></li>
+</ol>
+<p>Sería difícil capacitar a otra persona sin experiencia.</p>
+<ol>
+<li><strong>¿Cuándo suele notar que debe reponer stock?</strong></li>
+</ol>
+<p>Mirando directamente el stock disponible.</p>
+<ol>
+<li><strong>¿Tiene un mínimo definido antes de reponer productos?</strong></li>
+</ol>
+<p>Sí, según la experiencia de ventas semanales.</p>
+<ol>
+<li><strong>¿Cuánto tiempo tarda en reponer productos?</strong></li>
+</ol>
+<p>Entre uno y dos días normalmente.</p>
+<ol>
+<li><strong>¿Qué problemas encuentra en el manejo del stock?</strong></li>
+</ol>
+<p>El principal problema es quedarme sin mercadería.</p>
+<ol>
+<li><strong>¿Alguna vez se olvidó de traer productos por pedido?</strong></li>
+</ol>
+<p>Sí, me ha pasado.</p>
+<ol>
+<li><strong>¿Cómo registra los pedidos especiales?</strong></li>
+</ol>
+<p>Los anoto y luego me manejo mucho por memoria.</p>
+<ol>
+<li><strong>¿Utiliza alertas de faltante de mercadería?</strong></li>
+</ol>
+<p>No, porque no tengo ningún programa.</p>
+<ol>
+<li><strong>¿Su stock tiene conexión con otra sucursal?</strong></li>
+</ol>
+<p>Sí, retiro mercadería de la casa central y llevo anotaciones. <em>(Nota: en la arquitectura del sistema actual las sucursales operan con stock independiente sin transferencias directas entre sí).</em></p>
+<h3>10.4 Tema 4: Compras e Ingreso de Mercadería</h3>
+<ol>
+<li><strong>¿Qué datos registra al ingresar mercadería nueva?</strong></li>
+</ol>
+<p>Principalmente facturas y pagos.</p>
+<ol>
+<li><strong>¿Qué información conserva sobre las compras?</strong></li>
+</ol>
+<p>Facturas y control general de pagos mensuales.</p>
+<ol>
+<li><strong>¿Cómo maneja el vencimiento de los productos?</strong></li>
+</ol>
+<p>Los productos tienen vencimientos largos y las empresas avisan si son cortos.</p>
+<ol>
+<li><strong>¿Cómo controla las cantidades recibidas?</strong></li>
+</ol>
+<p>Contando la mercadería junto al distribuidor.</p>
+<ol>
+<li><strong>¿Cómo registra cambios de precio?</strong></li>
+</ol>
+<p>Anoto el precio viejo y el nuevo costo en un &quot;machete&quot;.</p>
+<ol>
+<li><strong>¿Cómo decide cuánto comprar?</strong></li>
+</ol>
+<p>Me manejo por experiencia y ventas semanales.</p>
+<ol>
+<li><strong>¿Qué dificultades surgen al ingresar productos nuevos?</strong></li>
+</ol>
+<p>Ninguna importante.</p>
+<h3>10.5 Tema 5: Gestión de Proveedores</h3>
+<ol>
+<li><strong>¿Qué datos maneja de sus proveedores?</strong> Teléfono, pagos y datos básicos.</li>
+<li><strong>¿Cómo contacta a sus proveedores?</strong> WhatsApp, llamadas y visitas.</li>
+<li><strong>¿Maneja distintos proveedores para un mismo producto?</strong> Sí, según precio, promociones y stock.</li>
+<li><strong>¿Qué información necesita de los proveedores?</strong> Principalmente los datos de contacto.</li>
+</ol>
+<h3>10.6 Tema 6: Herramientas Tecnológicas y Sistema Actual</h3>
+<ol>
+<li><strong>¿El sistema actual causa errores frecuentes?</strong></li>
+</ol>
+<p>Sí, por errores de tipeo en calculadora que varían el resultado del mes. Comparo mes a mes y año a año (2025 cerrado, trabajando 2026) con compra, venta y gastos fijos.</p>
+<ol>
+<li><strong>¿Qué dispositivos tecnológicos tiene a disposición en la tienda?</strong></li>
+</ol>
+<p>Celular con app bancaria y sistema de facturación.</p>
+<ol>
+<li><strong>¿Se acuerda del modelo del celular?</strong></li>
+</ol>
+<p>Moderno, usado solo para trabajo y redes sociales.</p>
+<ol>
+<li><strong>¿Cuáles dispositivos tecnológicos le resultan cómodos de usar?</strong></li>
+</ol>
+<p>Una computadora y el celular, sincronizados entre sí.</p>
+<ol>
+<li><strong>¿Utilizó previamente alguna app o página web para gestionar ventas o stock?</strong></li>
+</ol>
+<p>Sí, probé varias pero eran muy complejas. Una que medianamente me gustó fue &quot;Control de Stock&quot;.</p>
+<ol>
+<li><strong>¿Qué aspectos negativos destacaban en estas aplicaciones?</strong></li>
+</ol>
+<p>Eran muy engorrosas, pedían demasiados campos obligatorios y no dejaban empezar con un stock inicial sin cargar compras previas.</p>
+<ol>
+<li><strong>¿Qué aspectos positivos puede destacar?</strong></li>
+</ol>
+<p>Tener un buen control, aunque necesitaba algo más rápido y simple.</p>
+<h3>10.7 Tema 7: Necesidades y Expectativas para la Nueva Aplicación</h3>
+<ol>
+<li><strong>¿Qué no puede faltar en una nueva aplicación?</strong></li>
+</ol>
+<p>La valorización de stock tomando diferentes precios de compra para calcular un valor relativo real del stock restante y poder hacer promociones sin perder plata.</p>
+<ol>
+<li><strong>¿Entonces guardar diferentes ingresos del mismo producto?</strong></li>
+</ol>
+<p>Claro, para saber cuánto vale realmente el stock al cerrar el mes y conocer la ganancia real por producto.</p>
+<ol>
+<li><strong>¿Qué información considera más importante ver rápidamente?</strong></li>
+</ol>
+<p>Alertas de stock bajo, recomendaciones de compra y avisos de facturas o impuestos a vencer.</p>
+<ol>
+<li><strong>¿Qué funciones le ahorrarían más tiempo?</strong></li>
+</ol>
+<p>Automatizar estadísticas y controles que hoy hace manualmente los domingos o a fin de mes.</p>
+<ol>
+<li><strong>Sin considerar limitaciones tecnológicas, ¿qué sería ideal?</strong></li>
+</ol>
+<p>Poder ingresar ventas por voz o micrófono <em>(evaluado, fuera del alcance MVP)</em>.</p>
+<ol>
+<li><strong>¿Es importante la claridad visual y accesibilidad?</strong></li>
+</ol>
+<p>Sí, tiene que ser muy claro y fácil de usar para cargar productos, precios y hacer ventas rápido.</p>
+<h3>10.8 Notas — Ejemplo Ilustrativo de Valorización FIFO</h3>
+<ul>
+<li><strong>Compra de 30 bolsas:</strong> <code>10 × $10 = $100</code>, <code>10 × $20 = $200</code>, <code>10 × $30 = $300</code>. Total = <code>$600</code>.</li>
+<li><strong>Venta de 6 bolsas:</strong> Se descuentan del primer grupo (<code>$10</code>). Quedan <code>4 × $10 + 10 × $20 + 10 × $30 = $540</code>.</li>
+<li><strong>Stock Valorizado:</strong> <code>$540 / 24 bolsas = $22.50</code> de costo real promedio por bolsa restante.</li>
+</ul>
+<hr/>
+<h1 class="stage-title">ETAPA 3 — ESPECIFICACIÓN DE CASOS DE USO (ACTUALIZADA)</h1>
+<blockquote><strong>Nota sobre <code>CU-01</code>:</strong> El caso de uso <code>CU-01 – Registrar cuenta</code> del planteo original queda <strong>eliminado</strong> como flujo de usuario final. No existe auto-registro público: las cuentas de <code>ADMINISTRADOR</code> son provisionadas por el equipo desarrollador al dar de alta una <code>ORGANIZACION</code>, y las cuentas de <code>ENCARGADO</code> se crean exclusivamente mediante <code>CU-13</code>.</blockquote>
+<h2>Diagrama de Casos de Uso (Reconstruido)</h2>
+
+<div class="diagram-box">
+<div class="diagram-title">Diagrama de Casos de Uso — Sistema Multi-Tenant de Ventas y Stock (v2.0)</div>
+<svg viewBox="0 0 920 620" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif;">
+  <rect x="170" y="10" width="735" height="600" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="537" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">Sistema de Gestión de Ventas y Stock (Multi-Tenant · Expo + Kafka)</text>
+  <g transform="translate(30,65)">
+    <rect x="0" y="0" width="110" height="44" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+    <text x="55" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">Equipo</text>
+    <text x="55" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">Proveedor</text>
+  </g>
+  <g transform="translate(30,205)">
+    <rect x="0" y="0" width="110" height="44" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="55" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Administrador</text>
+  </g>
+  <g transform="translate(30,425)">
+    <rect x="0" y="0" width="110" height="44" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+    <text x="55" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">Encargado</text>
+  </g>
+  <rect x="190" y="48" width="700" height="62" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="202" y="64" font-size="10" font-weight="700" fill="#475569">AUTENTICACIÓN Y PROVISIONAMIENTO</text>
+  <ellipse cx="330" cy="86" rx="115" ry="17" fill="#fef3c7" stroke="#b45309"/>
+  <text x="330" y="90" text-anchor="middle" font-size="10.5" fill="#1e293b">Provisionar Administrador</text>
+  <ellipse cx="640" cy="86" rx="115" ry="17" fill="#f1f5f9" stroke="#475569"/>
+  <text x="640" y="90" text-anchor="middle" font-size="10.5" fill="#1e293b">CU-02 Iniciar sesión</text>
+  <rect x="190" y="120" width="700" height="96" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="202" y="136" font-size="10" font-weight="700" fill="#475569">ADMINISTRACIÓN (SOLO ADMINISTRADOR · POR ORGANIZACIÓN)</text>
+  <ellipse cx="305" cy="158" rx="95" ry="15" fill="#eff6ff" stroke="#1d4ed8"/>
+  <text x="305" y="162" text-anchor="middle" font-size="10" fill="#1e293b">CU-12 Registrar sucursal</text>
+  <ellipse cx="535" cy="158" rx="95" ry="15" fill="#eff6ff" stroke="#1d4ed8"/>
+  <text x="535" y="162" text-anchor="middle" font-size="10" fill="#1e293b">CU-16 Modificar sucursal</text>
+  <ellipse cx="765" cy="158" rx="95" ry="15" fill="#eff6ff" stroke="#1d4ed8"/>
+  <text x="765" y="162" text-anchor="middle" font-size="10" fill="#1e293b">CU-17 Dar de baja sucursal</text>
+  <ellipse cx="305" cy="195" rx="95" ry="15" fill="#eff6ff" stroke="#1d4ed8"/>
+  <text x="305" y="199" text-anchor="middle" font-size="10" fill="#1e293b">CU-13 Registrar encargado</text>
+  <ellipse cx="535" cy="195" rx="95" ry="15" fill="#eff6ff" stroke="#1d4ed8"/>
+  <text x="535" y="199" text-anchor="middle" font-size="10" fill="#1e293b">CU-18 Modificar encargado</text>
+  <ellipse cx="765" cy="195" rx="95" ry="15" fill="#eff6ff" stroke="#1d4ed8"/>
+  <text x="765" y="199" text-anchor="middle" font-size="10" fill="#1e293b">CU-19 Dar de baja encargado</text>
+  <rect x="190" y="226" width="700" height="58" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="202" y="242" font-size="10" font-weight="700" fill="#475569">VENTAS (ENCARGADO)</text>
+  <ellipse cx="370" cy="260" rx="140" ry="16" fill="#f0fdf4" stroke="#15803d"/>
+  <text x="370" y="264" text-anchor="middle" font-size="10.5" fill="#1e293b">CU-03 Registrar venta (Bolsa / Kg)</text>
+  <ellipse cx="710" cy="260" rx="130" ry="16" fill="#fef2f2" stroke="#b91c1c"/>
+  <text x="710" y="264" text-anchor="middle" font-size="10.5" fill="#1e293b">CU-24 Terminar bolsa (Merma)</text>
+  <line x1="510" y1="260" x2="580" y2="260" stroke="#64748b" stroke-dasharray="4,3"/>
+  <text x="545" y="255" text-anchor="middle" font-size="9" fill="#64748b">«extend»</text>
+  <rect x="190" y="294" width="700" height="104" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="202" y="310" font-size="10" font-weight="700" fill="#475569">STOCK Y PRECIOS POR SUCURSAL EN KG (ENCARGADO Y ADMINISTRADOR)</text>
+  <ellipse cx="305" cy="336" rx="95" ry="15" fill="#f0fdfa" stroke="#0f766e"/>
+  <text x="305" y="340" text-anchor="middle" font-size="10" fill="#1e293b">CU-05 Consultar stock</text>
+  <ellipse cx="535" cy="336" rx="95" ry="15" fill="#f0fdfa" stroke="#0f766e"/>
+  <text x="535" y="340" text-anchor="middle" font-size="10" fill="#1e293b">CU-23 Consultar producto</text>
+  <ellipse cx="765" cy="336" rx="105" ry="15" fill="#f0fdfa" stroke="#0f766e"/>
+  <text x="765" y="340" text-anchor="middle" font-size="10" fill="#1e293b">CU-04 Ingreso mercadería / Inicial</text>
+  <ellipse cx="305" cy="374" rx="95" ry="15" fill="#f0fdfa" stroke="#0f766e"/>
+  <text x="305" y="378" text-anchor="middle" font-size="10" fill="#1e293b">CU-06 Actualizar precios</text>
+  <ellipse cx="535" cy="374" rx="95" ry="15" fill="#f0fdfa" stroke="#0f766e"/>
+  <text x="535" y="378" text-anchor="middle" font-size="10" fill="#1e293b">CU-08 Valorización FIFO</text>
+  <ellipse cx="765" cy="374" rx="105" ry="15" fill="#f0fdfa" stroke="#0f766e"/>
+  <text x="765" y="378" text-anchor="middle" font-size="10" fill="#1e293b">CU-09 Baja producto en sucursal</text>
+  <rect x="190" y="408" width="700" height="100" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="202" y="424" font-size="10" font-weight="700" fill="#475569">REPORTES (SUCURSAL Y CONSOLIDADOS DE ORGANIZACIÓN)</text>
+  <ellipse cx="315" cy="448" rx="105" ry="15" fill="#fff7ed" stroke="#c2410c"/>
+  <text x="315" y="452" text-anchor="middle" font-size="10" fill="#1e293b">CU-07 Reporte mensual sucursal</text>
+  <ellipse cx="560" cy="448" rx="105" ry="15" fill="#fefce8" stroke="#a16207"/>
+  <text x="560" y="452" text-anchor="middle" font-size="10" fill="#1e293b">CU-14 Ventas consolidado</text>
+  <ellipse cx="780" cy="448" rx="98" ry="15" fill="#fefce8" stroke="#a16207"/>
+  <text x="780" y="452" text-anchor="middle" font-size="10" fill="#1e293b">CU-20 Top productos</text>
+  <ellipse cx="420" cy="486" rx="115" ry="15" fill="#fefce8" stroke="#a16207"/>
+  <text x="420" y="490" text-anchor="middle" font-size="10" fill="#1e293b">CU-21 Gastos fijos consolidado</text>
+  <ellipse cx="700" cy="486" rx="130" ry="15" fill="#fefce8" stroke="#a16207"/>
+  <text x="700" y="490" text-anchor="middle" font-size="10" fill="#1e293b">CU-22 Rentabilidad neta consolidada</text>
+  <rect x="190" y="518" width="700" height="78" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="202" y="534" font-size="10" font-weight="700" fill="#475569">GASTOS FIJOS Y ANOTACIONES POR SUCURSAL (ENCARGADO Y ADMINISTRADOR)</text>
+  <ellipse cx="305" cy="566" rx="95" ry="15" fill="#f5f3ff" stroke="#6d28d9"/>
+  <text x="305" y="570" text-anchor="middle" font-size="10" fill="#1e293b">CU-11 Registrar gasto fijo</text>
+  <ellipse cx="535" cy="566" rx="95" ry="15" fill="#f5f3ff" stroke="#6d28d9"/>
+  <text x="535" y="570" text-anchor="middle" font-size="10" fill="#1e293b">CU-10 Gestionar anotaciones</text>
+  <ellipse cx="765" cy="566" rx="95" ry="15" fill="#f5f3ff" stroke="#6d28d9"/>
+  <text x="765" y="570" text-anchor="middle" font-size="10" fill="#1e293b">CU-15 Ver anotaciones</text>
+  <line x1="140" y1="87" x2="215" y2="87" stroke="#b45309" stroke-width="1.5"/>
+  <line x1="140" y1="215" x2="190" y2="165" stroke="#1d4ed8" stroke-width="1.4"/>
+  <line x1="140" y1="225" x2="190" y2="345" stroke="#1d4ed8" stroke-width="1.4"/>
+  <line x1="140" y1="235" x2="190" y2="460" stroke="#1d4ed8" stroke-width="1.4"/>
+  <line x1="140" y1="242" x2="190" y2="555" stroke="#1d4ed8" stroke-width="1.4"/>
+  <line x1="140" y1="435" x2="190" y2="260" stroke="#15803d" stroke-width="1.4"/>
+  <line x1="140" y1="442" x2="190" y2="345" stroke="#15803d" stroke-width="1.4"/>
+  <line x1="140" y1="450" x2="190" y2="450" stroke="#15803d" stroke-width="1.4"/>
+  <line x1="140" y1="460" x2="190" y2="560" stroke="#15803d" stroke-width="1.4"/>
+</svg>
+</div>
+
+<h2>Especificación Detallada de Casos de Uso</h2>
+<h3>CU-02 – Iniciar sesión (v2.0)</h3>
+<ul>
+<li><strong>Dependencias:</strong> Cuenta provisionada por Equipo Proveedor (<code>ADMINISTRADOR</code>) o <code>CU-13</code> (<code>ENCARGADO</code>).</li>
+<li><strong>Precondición:</strong> El usuario posee una cuenta activa y su <code>ORGANIZACION</code> (y <code>SUCURSAL</code>, si es <code>ENCARGADO</code>) se encuentra activa.</li>
+<li><strong>Descripción:</strong> Permite al Encargado o Administrador autenticarse mediante email y contraseña.</li>
+<li><strong>Secuencia normal:</strong> 1. Ingresa a inicio de sesión. 2. Sistema muestra formulario (<code>email</code>, <code>password</code>). 3. Completa y presiona &#x27;Iniciar sesión&#x27;. 4. Sistema valida credenciales, estado activo de usuario/organización/sucursal y emite JWT con <code>id_usuario</code>, <code>rol</code>, <code>id_organizacion</code> e <code>id_sucursal</code>. 5. Redirige a la vista principal según rol.</li>
+<li><strong>Excepciones:</strong> <code>4.E1</code> Credenciales incorrectas (&#x27;Email o contraseña incorrectos&#x27;). <code>4.E2</code> Campos vacíos. <code>4.E3</code> Cuenta, sucursal u organización inactiva.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-02-1</code> Diferenciar acceso según rol (<code>ADMINISTRADOR</code> | <code>ENCARGADO</code>). <code>RN-02-2</code> Bloqueo temporal de 15 minutos tras 5 intentos fallidos.</li>
+</ul>
+<h3>CU-03 – Registrar venta (v2.0)</h3>
+<ul>
+<li><strong>Dependencias:</strong> <code>CU-02</code>, <code>CU-05</code>.</li>
+<li><strong>Precondición:</strong> El Encargado está autenticado en una sucursal activa con productos activos y stock &gt; 0.</li>
+<li><strong>Descripción:</strong> Registra una venta seleccionando productos, formato (<code>BOLSA</code> o <code>KG</code>) y cantidad, descontando stock normalizado a <code>kg</code> mediante FIFO.</li>
+<li><strong>Secuencia normal:</strong></li>
+</ul>
+<ol>
+<li>Accede al módulo de ventas.</li>
+<li>Sistema lista productos activos de la sucursal con <code>precio_venta_bolsa</code>, <code>precio_venta_kg</code> y <code>cantidad_disponible_kg</code>.</li>
+<li>Encargado selecciona producto, formato (<code>BOLSA</code> o <code>KG</code>) y cantidad.</li>
+<li>Sistema convierte a <code>kg_descontados</code> (<code>cantidad * peso_bolsa_kg</code> si es <code>BOLSA</code>; <code>cantidad</code> si es <code>KG</code>) y calcula el total.</li>
+<li>Encargado confirma la venta.</li>
+<li>Dentro de una transacción ACID en MySQL: valida stock, inserta <code>VENTA</code> y <code>DETALLE_VENTA</code>, consume lotes FIFO (<code>CONSUMO_LOTE</code>), actualiza <code>LOTE.cantidad_restante_kg</code> y <code>STOCK_SUCURSAL.cantidad_disponible_kg</code>. Luego publica evento Kafka <code>venta.registrada</code>.</li>
+</ol>
+<ul>
+<li><strong>Excepciones:</strong> <code>4.E1</code> <code>kg_descontados &gt; cantidad_disponible_kg</code> (&#x27;Stock insuficiente&#x27;). <code>4.E2</code> Sin productos seleccionados. <code>4.E3</code> Cantidad en formato <code>BOLSA</code> no es entera positiva.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-03-1</code> El stock se descuenta siempre en <code>kg</code> equivalentes al formato elegido. <code>RN-03-2</code> No se permite vender con stock en cero. <code>RN-03-3</code> Durante o después de la venta puede invocarse <code>CU-24</code> si se agotó físicamente una bolsa abierta.</li>
+</ul>
+<h3>CU-04 – Registrar ingreso de mercadería (v2.0)</h3>
+<ul>
+<li><strong>Dependencias:</strong> <code>CU-02</code>, <code>CU-05</code>.</li>
+<li><strong>Precondición:</strong> Encargado o Administrador autenticado. El producto existe en el catálogo de la <code>ORGANIZACION</code>.</li>
+<li><strong>Descripción:</strong> Registra un lote de mercadería (o lote de stock inicial al comienzo de un mes), normalizando cantidad y costo a <code>kg</code>.</li>
+<li><strong>Secuencia normal:</strong></li>
+</ul>
+<ol>
+<li>Accede al módulo de stock → &#x27;Registrar ingreso de mercadería&#x27; (seleccionando sucursal si es Administrador).</li>
+<li>Completa producto, cantidad (en bolsas o kg), costo de compra y marca opcional <code>es_stock_inicial</code>.</li>
+<li>Confirma el ingreso.</li>
+<li>Sistema convierte a <code>cantidad_ingresada_kg</code> y <code>precio_compra_kg</code>, inserta <code>LOTE</code>, incrementa <code>STOCK_SUCURSAL.cantidad_disponible_kg</code> y publica evento Kafka <code>stock.ingresado</code>.</li>
+</ol>
+<ul>
+<li><strong>Excepciones:</strong> <code>4.E1</code> Campos vacíos o inválidos (<code>precio_compra_kg &lt;= 0</code> o <code>cantidad &lt;= 0</code>). <code>4.E2</code> Producto inexistente en la organización.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-04-1</code> Cada lote guarda su <code>precio_compra_kg</code> para el cálculo FIFO. <code>RN-04-2</code> El costo de compra debe ser mayor a cero (incluyendo lotes iniciales al comienzo de mes).</li>
+</ul>
+<h3>CU-05 – Consultar stock (v2.0)</h3>
+<ul>
+<li><strong>Dependencias:</strong> <code>CU-02</code>.</li>
+<li><strong>Precondición:</strong> Encargado o Administrador autenticado.</li>
+<li><strong>Secuencia normal:</strong> Lista los productos configurados en la sucursal (<code>STOCK_SUCURSAL</code>) con nombre, <code>peso_bolsa_kg</code>, <code>cantidad_disponible_kg</code>, equivalente aproximado en bolsas y estado (<code>normal</code> / <code>stock_bajo</code> / <code>inactivo</code>), con filtros por nombre o categoría.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-05-1</code> Alerta visual cuando <code>cantidad_disponible_kg &lt;= stock_minimo_kg</code>. <code>RN-05-2</code> El Encargado solo ve su sucursal; el Administrador elige cualquiera de las sucursales de su <code>ORGANIZACION</code>.</li>
+</ul>
+<h3>CU-06 – Actualizar precio de venta (v2.0)</h3>
+<ul>
+<li><strong>Dependencias:</strong> <code>CU-02</code>, <code>CU-05</code>.</li>
+<li><strong>Precondición:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada) autenticado.</li>
+<li><strong>Secuencia normal:</strong> Selecciona producto de la sucursal, visualiza precios actuales (<code>precio_venta_bolsa</code>, <code>precio_venta_kg</code>) y margen FIFO, ingresa nuevos valores, previsualiza el margen resultante y confirma. Se actualiza <code>STOCK_SUCURSAL</code> y se publica <code>precio.actualizado</code> en Kafka.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-06-1</code> Mostrar margen resultante antes de confirmar. <code>RN-06-2</code> Ni <code>precio_venta_kg</code> ni <code>(precio_venta_bolsa / peso_bolsa_kg)</code> pueden ser menores al <code>precio_compra_kg</code> del lote más reciente.</li>
+</ul>
+<h3>CU-07 – Generar reporte mensual (v1.1)</h3>
+<ul>
+<li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
+<li><strong>Secuencia normal:</strong> Selecciona mes/año (no futuro). Muestra total facturado, top 5 productos por cantidad y monto, ganancia bruta FIFO, mermas (<code>AJUSTE_STOCK</code>), gastos fijos y comparativo con el mes anterior.</li>
+</ul>
+<h3>CU-08 – Consultar valorización de stock (v2.0)</h3>
+<ul>
+<li><strong>Actor:</strong> Encargado o Administrador.</li>
+<li><strong>Secuencia normal:</strong> Calcula por producto en la sucursal el costo promedio ponderado por <code>kg</code> y valor total del stock restante usando los lotes activos (<code>LOTE.cantidad_restante_kg &gt; 0</code> en orden FIFO), permitiendo inspeccionar el detalle de lotes.</li>
+</ul>
+<h3>CU-09 – Dar de baja un producto en sucursal (v2.0)</h3>
+<ul>
+<li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
+<li><strong>Descripción:</strong> Desactiva <code>STOCK_SUCURSAL.activo = false</code> para esa sucursal específica sin afectar otras sucursales ni el historial. Si tiene stock &gt; 0, solicita confirmación explícita.</li>
+</ul>
+<h3>CU-10 – Gestionar anotaciones y CU-15 – Ver anotaciones (v1.1)</h3>
+<ul>
+<li><strong>Actor:</strong> Encargado o Administrador (por sucursal).</li>
+<li><strong>Descripción:</strong> Crear, editar, eliminar y consultar notas de texto libre (1 a 2000 caracteres) asociadas a la sucursal, ordenadas de más reciente a más antigua.</li>
+</ul>
+<h3>CU-11 – Registrar gasto fijo (v1.1)</h3>
+<ul>
+<li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
+<li><strong>Descripción:</strong> Registra <code>GASTO_FIJO</code> (<code>descripcion</code>, <code>monto &gt; 0</code>, <code>periodo AAAA-MM</code>) asociado a la sucursal y publica <code>gasto.registrado</code> en Kafka.</li>
+</ul>
+<h3>CU-12, CU-16, CU-17 – Gestión de Sucursales (v2.1)</h3>
+<ul>
+<li><strong>Actor:</strong> Administrador (exclusivo).</li>
+<li><strong>Descripción:</strong> Registrar (<code>CU-12</code>), modificar (<code>CU-16</code>) y dar de baja lógica (<code>CU-17</code>) sucursales dentro de su <code>ORGANIZACION</code>.</li>
+<li><strong>Reglas de negocio:</strong> El nombre de sucursal es único dentro de la misma <code>ORGANIZACION</code>. Al dar de baja una sucursal (<code>CU-17</code>), todos sus encargados quedan inactivos automáticamente (<code>RN-17-3</code>).</li>
+</ul>
+<h3>CU-13, CU-18, CU-19 – Gestión de Encargados (v2.1)</h3>
+<ul>
+<li><strong>Actor:</strong> Administrador (exclusivo).</li>
+<li><strong>Descripción:</strong> Registrar (<code>CU-13</code>), modificar (<code>CU-18</code>) y dar de baja lógica (<code>CU-19</code>) cuentas con rol <code>ENCARGADO</code> asignadas exactamente a una sucursal activa de su <code>ORGANIZACION</code>. Un Administrador nunca puede crear otros Administradores.</li>
+</ul>
+<h3>CU-14, CU-20, CU-21, CU-22 – Reportes Consolidados (v1.1)</h3>
+<ul>
+<li><strong>Actor:</strong> Administrador (exclusivo, sobre todas las sucursales activas de su <code>ORGANIZACION</code>).</li>
+<li><strong>Incluye:</strong> Ventas consolidadas por sucursal (<code>CU-14</code>), Top 5 productos consolidado con desglose (<code>CU-20</code>), Gastos fijos consolidados (<code>CU-21</code>) y Rentabilidad neta consolidada (<code>CU-22</code>: <code>ganancia FIFO - mermas - gastos fijos</code>, resaltando en alerta valores negativos).</li>
+</ul>
+<h3>CU-23 – Consultar producto (v2.0)</h3>
+<ul>
+<li><strong>Actor:</strong> Encargado o Administrador.</li>
+<li><strong>Descripción:</strong> Muestra el detalle del producto en la sucursal: nombre, marca, categoría, <code>peso_bolsa_kg</code>, <code>cantidad_disponible_kg</code>, precios vigentes, <code>precio_compra_kg</code> del último lote y margen FIFO calculado.</li>
+</ul>
+<h3>CU-24 – Terminar bolsa / Registrar merma de stock (v1.0 — Nuevo)</h3>
+<ul>
+<li><strong>Dependencias:</strong> <code>CU-02</code>, <code>CU-05</code> (extensión opcional de <code>CU-03</code>).</li>
+<li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
+<li><strong>Precondición:</strong> Existe al menos un lote activo con <code>cantidad_restante_kg &gt; 0</code> para el producto en esa sucursal.</li>
+<li><strong>Descripción:</strong> Permite saldar el remanente físico de una bolsa abierta que se agotó en mostrador por diferencias de pesaje manual, registrándolo como merma auditada sin alterar las ventas.</li>
+<li><strong>Secuencia normal:</strong></li>
+</ul>
+<ol>
+<li>El usuario selecciona el producto y elige la opción <strong>&#x27;Terminar bolsa&#x27;</strong> (o ajuste de merma).</li>
+<li>El sistema calcula el remanente sugerido del lote FIFO más antiguo (ej. resto fraccionado de la bolsa abierta <code>cantidad_restante_kg % peso_bolsa_kg</code>, o el total restante del lote si es menor a una bolsa) y solicita confirmación explícita.</li>
+<li>El usuario confirma (pudiendo ajustar el valor si corresponde, siempre <code>&gt; 0</code> y <code>&lt;= cantidad_restante_kg</code>).</li>
+<li>Dentro de una transacción ACID en MySQL: descuenta <code>cantidad_kg</code> del <code>LOTE</code> y de <code>STOCK_SUCURSAL.cantidad_disponible_kg</code>, e inserta un registro en <code>AJUSTE_STOCK</code> con <code>tipo = &#x27;MERMA_CIERRE_BOLSA&#x27;</code>.</li>
+<li>Publica el evento Kafka <code>stock.ajustado</code> (y <code>stock.bajo</code> si cruza el umbral).</li>
+</ol>
+<ul>
+<li><strong>Excepciones:</strong> <code>4.E1</code> El producto no tiene lotes activos con saldo &gt; 0. <code>4.E2</code> El usuario cancela la confirmación.</li>
+</ul>
+<hr/>
+<h1 class="stage-title">ETAPA 4 — DISEÑO (RECONSTRUIDO)</h1>
+<h2>1. Diagrama Entidad-Relación (DER)</h2>
+
+<div class="diagram-box">
+<div class="diagram-title">Diagrama Entidad-Relación (DER) — Modelo Normalizado en Kg y Multi-Tenant</div>
+<svg viewBox="0 0 920 650" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif;">
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#475569"/></marker></defs>
+  <rect x="0" y="0" width="920" height="650" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g transform="translate(335,18)">
+    <rect width="250" height="92" rx="6" fill="#fff" stroke="#1e3a8a" stroke-width="1.8"/>
+    <rect width="250" height="24" rx="6" fill="#1e3a8a"/>
+    <text x="125" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">ORGANIZACION</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_organizacion (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">nombre (VARCHAR 100)</text>
+    <text x="10" y="74" font-size="10" fill="#334155">activa (BOOLEAN) · fecha_creacion</text>
+  </g>
+  <g transform="translate(20,145)">
+    <rect width="235" height="122" rx="6" fill="#fff" stroke="#15803d" stroke-width="1.8"/>
+    <rect width="235" height="24" rx="6" fill="#15803d"/>
+    <text x="117" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">PRODUCTO</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_producto (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_organizacion (INT)</text>
+    <text x="10" y="74" font-size="10" fill="#334155">nombre · marca · categoria</text>
+    <text x="10" y="90" font-size="10" font-weight="700" fill="#15803d">peso_bolsa_kg (DECIMAL 10,3)</text>
+  </g>
+  <g transform="translate(342,145)">
+    <rect width="236" height="110" rx="6" fill="#fff" stroke="#1d4ed8" stroke-width="1.8"/>
+    <rect width="236" height="24" rx="6" fill="#1d4ed8"/>
+    <text x="118" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">SUCURSAL</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_sucursal (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_organizacion (INT)</text>
+    <text x="10" y="74" font-size="10" fill="#334155">nombre (UK por org) · direccion</text>
+    <text x="10" y="90" font-size="10" fill="#334155">activa (BOOLEAN)</text>
+  </g>
+  <g transform="translate(665,145)">
+    <rect width="235" height="122" rx="6" fill="#fff" stroke="#1d4ed8" stroke-width="1.8"/>
+    <rect width="235" height="24" rx="6" fill="#1d4ed8"/>
+    <text x="117" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">USUARIO</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_usuario (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_organizacion · id_sucursal (NULL Admin)</text>
+    <text x="10" y="74" font-size="10" fill="#334155">nombre · email (UK) · password_hash</text>
+    <text x="10" y="90" font-size="10" fill="#334155">rol (ENCARGADO | ADMINISTRADOR)</text>
+    <text x="10" y="106" font-size="10" fill="#334155">activo (BOOLEAN)</text>
+  </g>
+  <g transform="translate(20,305)">
+    <rect width="250" height="132" rx="6" fill="#fff" stroke="#b45309" stroke-width="1.8"/>
+    <rect width="250" height="24" rx="6" fill="#b45309"/>
+    <text x="125" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">STOCK_SUCURSAL</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK,FK id_sucursal · id_producto</text>
+    <text x="10" y="58" font-size="10" font-weight="700" fill="#b45309">cantidad_disponible_kg (DEC 10,3)</text>
+    <text x="10" y="74" font-size="10" fill="#334155">precio_venta_bolsa (DEC 10,2)</text>
+    <text x="10" y="90" font-size="10" fill="#334155">precio_venta_kg (DEC 10,2)</text>
+    <text x="10" y="106" font-size="10" fill="#334155">stock_minimo_kg · activo (BOOL)</text>
+  </g>
+  <g transform="translate(20,475)">
+    <rect width="250" height="148" rx="6" fill="#fff" stroke="#15803d" stroke-width="1.8"/>
+    <rect width="250" height="24" rx="6" fill="#15803d"/>
+    <text x="125" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">LOTE (FIFO)</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_lote (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_producto · id_sucursal · id_usuario</text>
+    <text x="10" y="74" font-size="10" fill="#334155">cantidad_ingresada_kg (DEC 10,3)</text>
+    <text x="10" y="90" font-size="10" fill="#334155">cantidad_restante_kg (DEC 10,3)</text>
+    <text x="10" y="106" font-size="10" fill="#334155">precio_compra_kg (DEC 10,2)</text>
+    <text x="10" y="122" font-size="10" fill="#334155">es_stock_inicial (BOOL) · fecha_ingreso</text>
+  </g>
+  <g transform="translate(342,295)">
+    <rect width="236" height="95" rx="6" fill="#fff" stroke="#6d28d9" stroke-width="1.8"/>
+    <rect width="236" height="24" rx="6" fill="#6d28d9"/>
+    <text x="118" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">VENTA</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_venta (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_sucursal · id_usuario</text>
+    <text x="10" y="74" font-size="10" fill="#334155">fecha_hora (DATETIME) · total</text>
+  </g>
+  <g transform="translate(342,415)">
+    <rect width="236" height="115" rx="6" fill="#fff" stroke="#6d28d9" stroke-width="1.8"/>
+    <rect width="236" height="24" rx="6" fill="#6d28d9"/>
+    <text x="118" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">DETALLE_VENTA</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_detalle (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_venta · id_producto</text>
+    <text x="10" y="74" font-size="10" fill="#334155">formato (BOLSA | KG) · cantidad</text>
+    <text x="10" y="90" font-size="10" fill="#334155">kg_descontados · precio_aplicado · subtotal</text>
+  </g>
+  <g transform="translate(342,545)">
+    <rect width="236" height="88" rx="6" fill="#fff" stroke="#b45309" stroke-width="1.8"/>
+    <rect width="236" height="24" rx="6" fill="#b45309"/>
+    <text x="118" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">CONSUMO_LOTE</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK,FK id_detalle · id_lote</text>
+    <text x="10" y="58" font-size="10" fill="#334155">cantidad_consumida_kg (DEC 10,3)</text>
+    <text x="10" y="74" font-size="10" fill="#334155">costo_unitario_kg (DEC 10,2)</text>
+  </g>
+  <g transform="translate(650,305)">
+    <rect width="250" height="122" rx="6" fill="#fff" stroke="#b91c1c" stroke-width="1.8"/>
+    <rect width="250" height="24" rx="6" fill="#b91c1c"/>
+    <text x="125" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">AJUSTE_STOCK (Terminar Bolsa)</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_ajuste (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_sucursal · id_producto · id_lote · id_usuario</text>
+    <text x="10" y="74" font-size="10" fill="#334155">tipo (MERMA_CIERRE_BOLSA | AJUSTE)</text>
+    <text x="10" y="90" font-size="10" fill="#334155">cantidad_kg · motivo · fecha_hora</text>
+  </g>
+  <g transform="translate(650,448)">
+    <rect width="250" height="86" rx="6" fill="#fff" stroke="#be123c" stroke-width="1.6"/>
+    <rect width="250" height="24" rx="6" fill="#be123c"/>
+    <text x="125" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">GASTO_FIJO</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_gasto (INT) · FK id_sucursal</text>
+    <text x="10" y="58" font-size="10" fill="#334155">descripcion · monto · periodo (AAAA-MM)</text>
+  </g>
+  <g transform="translate(650,550)">
+    <rect width="250" height="84" rx="6" fill="#fff" stroke="#be123c" stroke-width="1.6"/>
+    <rect width="250" height="24" rx="6" fill="#be123c"/>
+    <text x="125" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">ANOTACION</text>
+    <text x="10" y="42" font-size="10" fill="#0f172a">PK id_anotacion (INT)</text>
+    <text x="10" y="58" font-size="10" fill="#334155">FK id_sucursal · id_usuario · contenido · fecha</text>
+  </g>
+  <line x1="335" y1="75" x2="140" y2="145" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="460" y1="110" x2="460" y2="145" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="585" y1="75" x2="770" y2="145" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="578" y1="195" x2="665" y2="195" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="135" y1="267" x2="135" y2="305" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="342" y1="220" x2="270" y2="340" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="460" y1="255" x2="460" y2="295" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="460" y1="390" x2="460" y2="415" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="460" y1="530" x2="460" y2="545" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="270" y1="588" x2="342" y2="588" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="270" y1="540" x2="650" y2="375" stroke="#b91c1c" stroke-width="1.1" stroke-dasharray="4,3"/>
+</svg>
+</div>
+
+<h2>2. Modelo Relacional (Tablas en 3FN)</h2>
+<table><thead><tr><th>Tabla</th><th>Campos Principales (PK / FK / Atributos)</th><th>Reglas Clave</th></tr></thead><tbody>
+<tr><td><code>ORGANIZACION</code></td><td><code>id_organizacion</code> INT PK, <code>nombre</code> VARCHAR(100), <code>activa</code> BOOLEAN, <code>fecha_creacion</code> DATETIME</td><td>Raíz de aislamiento multi-cliente.</td></tr>
+<tr><td><code>SUCURSAL</code></td><td><code>id_sucursal</code> INT PK, <code>id_organizacion</code> INT FK, <code>nombre</code> VARCHAR(80), <code>direccion</code> VARCHAR(150), <code>activa</code> BOOLEAN</td><td><code>UNIQUE(id_organizacion, nombre)</code>.</td></tr>
+<tr><td><code>USUARIO</code></td><td><code>id_usuario</code> INT PK, <code>id_organizacion</code> INT FK, <code>id_sucursal</code> INT FK NULL, <code>nombre</code> VARCHAR(100), <code>email</code> VARCHAR(120) UK, <code>password_hash</code> VARCHAR(255), <code>rol</code> ENUM(&#x27;ENCARGADO&#x27;,&#x27;ADMINISTRADOR&#x27;), <code>activo</code> BOOLEAN</td><td><code>id_sucursal</code> obligatorio si <code>ENCARGADO</code>; <code>NULL</code> si <code>ADMINISTRADOR</code>.</td></tr>
+<tr><td><code>PRODUCTO</code></td><td><code>id_producto</code> INT PK, <code>id_organizacion</code> INT FK, <code>nombre</code> VARCHAR(120), <code>marca</code> VARCHAR(60), <code>categoria</code> VARCHAR(60), <code>peso_bolsa_kg</code> DECIMAL(10,3)</td><td>Catálogo por organización; <code>peso_bolsa_kg &gt; 0</code>.</td></tr>
+<tr><td><code>STOCK_SUCURSAL</code></td><td><code>id_sucursal</code> INT PK/FK, <code>id_producto</code> INT PK/FK, <code>cantidad_disponible_kg</code> DECIMAL(10,3), <code>precio_venta_bolsa</code> DECIMAL(10,2) NULL, <code>precio_venta_kg</code> DECIMAL(10,2) NULL, <code>stock_minimo_kg</code> DECIMAL(10,3), <code>activo</code> BOOLEAN</td><td>Precios, umbral y estado propios de cada sucursal.</td></tr>
+<tr><td><code>LOTE</code></td><td><code>id_lote</code> INT PK, <code>id_producto</code> INT FK, <code>id_sucursal</code> INT FK, <code>id_usuario</code> INT FK, <code>cantidad_ingresada_kg</code> DECIMAL(10,3), <code>cantidad_restante_kg</code> DECIMAL(10,3), <code>precio_compra_kg</code> DECIMAL(10,2), <code>es_stock_inicial</code> BOOLEAN, <code>fecha_ingreso</code> DATE</td><td>Base FIFO en <code>kg</code>. <code>precio_compra_kg &gt; 0</code>.</td></tr>
+<tr><td><code>VENTA</code></td><td><code>id_venta</code> INT PK, <code>id_sucursal</code> INT FK, <code>id_usuario</code> INT FK, <code>fecha_hora</code> DATETIME, <code>total</code> DECIMAL(10,2)</td><td>Cabecera de operación de venta.</td></tr>
+<tr><td><code>DETALLE_VENTA</code></td><td><code>id_detalle</code> INT PK, <code>id_venta</code> INT FK, <code>id_producto</code> INT FK, <code>formato</code> ENUM(&#x27;BOLSA&#x27;,&#x27;KG&#x27;), <code>cantidad</code> DECIMAL(10,3), <code>kg_descontados</code> DECIMAL(10,3), <code>precio_aplicado</code> DECIMAL(10,2), <code>subtotal</code> DECIMAL(10,2)</td><td><code>kg_descontados</code> vincula venta con stock en <code>kg</code>.</td></tr>
+<tr><td><code>CONSUMO_LOTE</code></td><td><code>id_detalle</code> INT PK/FK, <code>id_lote</code> INT PK/FK, <code>cantidad_consumida_kg</code> DECIMAL(10,3), <code>costo_unitario_kg</code> DECIMAL(10,2)</td><td>Copia histórica del costo FIFO consumido.</td></tr>
+<tr><td><code>AJUSTE_STOCK</code></td><td><code>id_ajuste</code> INT PK, <code>id_sucursal</code> INT FK, <code>id_producto</code> INT FK, <code>id_lote</code> INT FK, <code>id_usuario</code> INT FK, <code>tipo</code> ENUM(&#x27;MERMA_CIERRE_BOLSA&#x27;,&#x27;AJUSTE_MANUAL&#x27;), <code>cantidad_kg</code> DECIMAL(10,3), <code>motivo</code> VARCHAR(255), <code>fecha_hora</code> DATETIME</td><td>Auditoría de cierre físico de bolsas (&quot;Terminar bolsa&quot;).</td></tr>
+<tr><td><code>GASTO_FIJO</code></td><td><code>id_gasto</code> INT PK, <code>id_sucursal</code> INT FK, <code>descripcion</code> VARCHAR(150), <code>monto</code> DECIMAL(10,2), <code>periodo</code> CHAR(7)</td><td>Formato <code>AAAA-MM</code>.</td></tr>
+<tr><td><code>ANOTACION</code></td><td><code>id_anotacion</code> INT PK, <code>id_sucursal</code> INT FK, <code>id_usuario</code> INT FK, <code>contenido</code> TEXT, <code>fecha_creacion</code> DATETIME</td><td>1 a 2000 caracteres.</td></tr>
+</tbody></table>
+<h2>3. Base de Datos y Particularidades Técnicas</h2>
+<ul>
+<li><strong>Motor:</strong> MySQL Community Edition accedido mediante <strong>Prisma ORM</strong>.</li>
+<li><strong>Transacciones ACID:</strong> <code>CU-03</code> (venta), <code>CU-04</code> (ingreso de lote) y <code>CU-24</code> (terminar bolsa) se ejecutan en transacciones atómicas en MySQL antes de emitir eventos a Kafka.</li>
+<li><strong>Índices recomendados:</strong> <code>USUARIO.email</code> (único), <code>(SUCURSAL.id_organizacion, SUCURSAL.nombre)</code> (único), <code>VENTA.fecha_hora</code>, <code>LOTE(id_sucursal, id_producto, fecha_ingreso)</code> para acelerar FIFO, y <code>id_organizacion</code> / <code>id_sucursal</code> en todas las tablas consultadas por contexto.</li>
+</ul>
+<h2>4. Arquitectura de Hardware y Despliegue</h2>
+<table><thead><tr><th>Componente</th><th>Especificación Mínima</th><th>Función</th></tr></thead><tbody>
+<tr><td><strong>Dispositivo Móvil (POS / Admin)</strong></td><td>Smartphone Android 10+ o iOS, 3 GB RAM, WiFi/4G</td><td>Ejecuta la app nativa React Native + Expo.</td></tr>
+<tr><td><strong>Navegador Web (Admin / Encargado)</strong></td><td>PC o notebook con navegador moderno (Chrome, Edge, Firefox)</td><td>Ejecuta la versión Expo Web (panel multi-sucursal o POS).</td></tr>
+<tr><td><strong>Servidor de Aplicación + Consumers</strong></td><td>Instancia Cloud (Railway, Render, AWS) — 2 vCPU, 2 GB RAM</td><td>API REST Express + Workers consumidores de Kafka.</td></tr>
+<tr><td><strong>Broker de Mensajería</strong></td><td>Apache Kafka (KRaft) / Redpanda administrado o contenedor</td><td>Bus de eventos por dominio particionado por <code>id_sucursal</code>.</td></tr>
+<tr><td><strong>Base de Datos</strong></td><td>Instancia MySQL gestionada con backups diarios</td><td>Almacena datos transaccionales multi-tenant.</td></tr>
+</tbody></table>
+<h2>5. Arquitectura de Software y Eventos Kafka</h2>
+<h3>5.1 Diagrama de Capas</h3>
+
+<div class="diagram-box">
+<div class="diagram-title">Arquitectura de Capas y Bus de Eventos Apache Kafka</div>
+<svg viewBox="0 0 900 390" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif;">
+  <defs><marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#334155"/></marker></defs>
+  <rect x="20" y="15" width="860" height="82" rx="10" fill="#312e81"/>
+  <text x="40" y="38" font-size="12" font-weight="700" fill="#e0e7ff">CAPA DE PRESENTACIÓN (React Native + Expo)</text>
+  <rect x="40" y="48" width="380" height="36" rx="6" fill="#4338ca" stroke="#818cf8"/>
+  <text x="230" y="71" text-anchor="middle" font-size="11.5" fill="#fff">App Nativa Android / iOS (Encargado y Admin)</text>
+  <rect x="480" y="48" width="380" height="36" rx="6" fill="#4338ca" stroke="#818cf8"/>
+  <text x="670" y="71" text-anchor="middle" font-size="11.5" fill="#fff">Expo Web (Panel Admin Multi-Sucursal y POS Web)</text>
+  <line x1="450" y1="97" x2="450" y2="128" stroke="#334155" stroke-width="2" marker-end="url(#arr2)"/>
+  <text x="462" y="117" font-size="10.5" font-weight="600" fill="#334155">HTTPS / API REST (JWT + Multi-Tenant Guard)</text>
+  <rect x="20" y="132" width="860" height="125" rx="10" fill="#1e293b"/>
+  <text x="40" y="154" font-size="12" font-weight="700" fill="#94a3b8">CAPA DE LÓGICA DE NEGOCIO (Node.js + Express)</text>
+  <rect x="40" y="168" width="250" height="72" rx="6" fill="#0f172a" stroke="#38bdf8"/>
+  <text x="165" y="190" text-anchor="middle" font-size="11" font-weight="700" fill="#e0f2fe">Rutas y Controladores</text>
+  <text x="165" y="210" text-anchor="middle" font-size="10" fill="#bae6fd">Validación Zod · Roles · Org</text>
+  <rect x="325" y="168" width="250" height="72" rx="6" fill="#0f172a" stroke="#34d399"/>
+  <text x="450" y="190" text-anchor="middle" font-size="11" font-weight="700" fill="#d1fae5">Servicios Transaccionales</text>
+  <text x="450" y="210" text-anchor="middle" font-size="10" fill="#a7f3d0">FIFO en Kg · Terminar Bolsa · Precios</text>
+  <rect x="610" y="168" width="250" height="72" rx="6" fill="#0f172a" stroke="#fbbf24"/>
+  <text x="735" y="190" text-anchor="middle" font-size="11" font-weight="700" fill="#fef3c7">Kafka Producer &amp; Consumers</text>
+  <text x="735" y="210" text-anchor="middle" font-size="10" fill="#fde68a">Alertas · Métricas · Auditoría</text>
+  <line x1="290" y1="204" x2="323" y2="204" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <line x1="575" y1="204" x2="608" y2="204" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <line x1="250" y1="257" x2="250" y2="292" stroke="#334155" stroke-width="2" marker-end="url(#arr2)"/>
+  <text x="262" y="279" font-size="10" font-weight="600" fill="#334155">Prisma ORM (ACID)</text>
+  <line x1="690" y1="257" x2="690" y2="292" stroke="#334155" stroke-width="2" marker-end="url(#arr2)"/>
+  <text x="702" y="279" font-size="10" font-weight="600" fill="#334155">Eventos (key: id_sucursal)</text>
+  <rect x="20" y="295" width="420" height="78" rx="10" fill="#78350f"/>
+  <text x="230" y="325" text-anchor="middle" font-size="13" font-weight="700" fill="#fef3c7">Base de Datos MySQL Community</text>
+  <text x="230" y="348" text-anchor="middle" font-size="10.5" fill="#fde68a">Transacciones ACID · Lotes FIFO · Aislamiento Multi-Tenant</text>
+  <rect x="460" y="295" width="420" height="78" rx="10" fill="#064e3b"/>
+  <text x="670" y="325" text-anchor="middle" font-size="13" font-weight="700" fill="#d1fae5">Apache Kafka (Event Bus)</text>
+  <text x="670" y="348" text-anchor="middle" font-size="10.5" fill="#a7f3d0">venta.registrada · stock.ingresado · stock.ajustado · stock.bajo</text>
+</svg>
+</div>
+
+<h3>5.2 Flujo Síncrono (ACID) + Asíncrono (Kafka)</h3>
+
+<div class="diagram-box">
+<div class="diagram-title">Flujo Híbrido: Transacción Síncrona (ACID) + Evento Asíncrono (Kafka)</div>
+<svg viewBox="0 0 900 265" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif;">
+  <defs><marker id="arr3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#1e293b"/></marker></defs>
+  <rect x="25" y="12" width="140" height="30" rx="5" fill="#dcfce7" stroke="#15803d"/>
+  <text x="95" y="31" text-anchor="middle" font-size="11" font-weight="700">Encargado (Expo)</text>
+  <rect x="245" y="12" width="140" height="30" rx="5" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="315" y="31" text-anchor="middle" font-size="11" font-weight="700">Backend Express</text>
+  <rect x="475" y="12" width="140" height="30" rx="5" fill="#fef3c7" stroke="#b45309"/>
+  <text x="545" y="31" text-anchor="middle" font-size="11" font-weight="700">MySQL (Prisma)</text>
+  <rect x="705" y="12" width="160" height="30" rx="5" fill="#d1fae5" stroke="#065f46"/>
+  <text x="785" y="31" text-anchor="middle" font-size="11" font-weight="700">Kafka + Consumers</text>
+  <line x1="95" y1="42" x2="95" y2="250" stroke="#94a3b8" stroke-dasharray="4,3"/>
+  <line x1="315" y1="42" x2="315" y2="250" stroke="#94a3b8" stroke-dasharray="4,3"/>
+  <line x1="545" y1="42" x2="545" y2="250" stroke="#94a3b8" stroke-dasharray="4,3"/>
+  <line x1="785" y1="42" x2="785" y2="250" stroke="#94a3b8" stroke-dasharray="4,3"/>
+  <line x1="95" y1="70" x2="313" y2="70" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arr3)"/>
+  <text x="204" y="64" text-anchor="middle" font-size="10">1. POST /ventas (formato, cantidad)</text>
+  <line x1="315" y1="102" x2="543" y2="102" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arr3)"/>
+  <text x="429" y="96" text-anchor="middle" font-size="10">2. ACID: validar stock kg + FIFO + VENTA</text>
+  <line x1="545" y1="132" x2="317" y2="132" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arr3)"/>
+  <text x="429" y="126" text-anchor="middle" font-size="10" fill="#15803d">3. COMMIT OK</text>
+  <line x1="315" y1="162" x2="97" y2="162" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arr3)"/>
+  <text x="204" y="156" text-anchor="middle" font-size="10" fill="#15803d">4. 201 Created (respuesta inmediata)</text>
+  <line x1="315" y1="194" x2="783" y2="194" stroke="#065f46" stroke-width="1.5" marker-end="url(#arr3)"/>
+  <text x="549" y="188" text-anchor="middle" font-size="10" fill="#065f46">5. Publicar "venta.registrada" (async, key: id_sucursal)</text>
+  <line x1="785" y1="226" x2="547" y2="226" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arr3)"/>
+  <text x="666" y="220" text-anchor="middle" font-size="10" fill="#b45309">6. Si stock &lt;= mínimo: emitir "stock.bajo" y guardar alerta</text>
+</svg>
+</div>
+
+<h3>5.3 Contrato de Topics Kafka</h3>
+<p>Todos los eventos incluyen <code>eventId</code> (UUID), <code>timestamp</code> (ISO-8601), <code>idOrganizacion</code> e <code>idSucursal</code> (usado como <strong>partition key</strong>):</p>
+<table><thead><tr><th>Topic</th><th>Evento Disparador</th><th>Responsabilidad de Consumidores</th></tr></thead><tbody>
+<tr><td><code>venta.registrada</code></td><td>Confirmación de <code>CU-03</code></td><td>Evaluar umbral de stock bajo; actualizar proyecciones de ventas por sucursal.</td></tr>
+<tr><td><code>stock.ingresado</code></td><td>Confirmación de <code>CU-04</code></td><td>Resolver alertas activas de stock bajo; registrar historial de costos.</td></tr>
+<tr><td><code>stock.ajustado</code></td><td>Confirmación de <code>CU-24</code></td><td>Registrar merma en reportes de rentabilidad real; evaluar umbral de stock bajo.</td></tr>
+<tr><td><code>stock.bajo</code></td><td><code>cantidad_disponible_kg &lt;= stock_minimo_kg</code></td><td>Generar notificación visible para Encargado y Administrador.</td></tr>
+<tr><td><code>precio.actualizado</code></td><td>Confirmación de <code>CU-06</code></td><td>Auditoría histórica de cambios de precio por sucursal.</td></tr>
+<tr><td><code>gasto.registrado</code></td><td>Confirmación de <code>CU-11</code></td><td>Recalcular rentabilidad neta consolidada del período.</td></tr>
+</tbody></table>
+</body></html>
