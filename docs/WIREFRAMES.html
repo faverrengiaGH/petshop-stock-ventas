@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<title>Wireframes Visuales — PetShop Gestión (React Native Paper · MD3)</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+    margin: 0;
+    padding: 24px;
+    line-height: 1.4;
+  }
+  .page-header {
+    border-bottom: 2px solid #1e3a8a;
+    padding-bottom: 10px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .page-header h1 { margin: 0; font-size: 20px; color: #1e3a8a; }
+  .page-header p { margin: 4px 0 0; font-size: 12px; color: #475569; }
+  .badge-spec {
+    background: #dbeafe;
+    color: #1e3a8a;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e3a8a;
+    margin: 26px 0 12px;
+    padding-left: 10px;
+    border-left: 4px solid #1d4ed8;
+    page-break-after: avoid;
+  }
+
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    align-items: flex-start;
+  }
+
+  /* Phone Frame */
+  .phone-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    page-break-inside: avoid;
+  }
+  .screen-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+  .screen-sub {
+    font-size: 10.5px;
+    color: #64748b;
+    font-weight: 500;
+    display: block;
+  }
+  .phone {
+    width: 310px;
+    min-height: 580px;
+    background: #ffffff;
+    border: 8px solid #1e293b;
+    border-radius: 28px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.12);
+  }
+  .phone.large-font { width: 330px; }
+
+  .statusbar {
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 10px;
+    padding: 4px 14px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .appbar {
+    background: #ffffff;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: #0f172a;
+  }
+  .appbar .chip {
+    background: #e2e8f0;
+    color: #1e293b;
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .content {
+    padding: 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #f8fafc;
+  }
+
+  /* MD3 Wireframe Primitives */
+  .wf-input {
+    background: #ffffff;
+    border: 1.5px solid #64748b;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: #334155;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wf-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 3px;
+  }
+  .wf-btn {
+    background: #1e3a8a;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 48px;
+    font-weight: 700;
+    font-size: 13px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wf-btn-outline {
+    background: #ffffff;
+    color: #1e3a8a;
+    border: 1.5px solid #1e3a8a;
+    border-radius: 10px;
+    padding: 9px 10px;
+    min-height: 44px;
+    font-weight: 700;
+    font-size: 12px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wf-btn-danger {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1.5px solid #dc2626;
+    border-radius: 10px;
+    padding: 9px 10px;
+    min-height: 44px;
+    font-weight: 700;
+    font-size: 12px;
+    text-align: center;
+  }
+  .wf-card {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .wf-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .wf-title { font-weight: 700; font-size: 13px; color: #0f172a; }
+  .wf-meta { font-size: 11.5px; color: #475569; }
+  .wf-alert-warn {
+    background: #fef3c7;
+    border: 1.5px solid #d97706;
+    color: #78350f;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .wf-alert-ok {
+    background: #dcfce7;
+    border: 1.5px solid #15803d;
+    color: #14532d;
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .wf-seg {
+    display: flex;
+    border: 1.5px solid #475569;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .wf-seg div {
+    flex: 1;
+    padding: 9px 6px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wf-seg .active { background: #dbeafe; color: #1e3a8a; }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .step-box {
+    width: 44px;
+    height: 44px;
+    border: 1.5px solid #334155;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    background: #fff;
+  }
+  .step-val {
+    flex: 1;
+    text-align: center;
+    font-weight: 700;
+    font-size: 14px;
+    background: #fff;
+    border: 1.5px solid #94a3b8;
+    border-radius: 8px;
+    padding: 9px;
+  }
+
+  .bottom-nav {
+    background: #ffffff;
+    border-top: 1.5px solid #cbd5e1;
+    display: flex;
+    padding: 6px 4px;
+  }
+  .bottom-nav .tab {
+    flex: 1;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    padding: 4px 2px;
+  }
+  .bottom-nav .tab.active {
+    color: #1e3a8a;
+    font-weight: 800;
+    background: #eff6ff;
+    border-radius: 10px;
+  }
+
+  /* Large Font (1.35x) simulation */
+  .large-font .appbar { font-size: 17px; }
+  .large-font .wf-title { font-size: 16.5px; line-height: 1.3; }
+  .large-font .wf-meta { font-size: 15px; line-height: 1.35; }
+  .large-font .wf-btn { font-size: 16px; min-height: 56px; }
+  .large-font .wf-btn-danger { font-size: 14.5px; min-height: 52px; }
+  .large-font .wf-seg { flex-direction: column; }
+  .large-font .wf-seg div { min-height: 48px; font-size: 15px; border-bottom: 1px solid #cbd5e1; }
+  .large-font .wf-row { flex-direction: column; align-items: flex-start; }
+  .large-font .bottom-nav .tab { font-size: 13.5px; }
+
+  /* Web Desktop Frame */
+  .desktop {
+    width: 100%;
+    max-width: 980px;
+    background: #ffffff;
+    border: 6px solid #1e293b;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.12);
+    page-break-inside: avoid;
+  }
+  .browser-bar {
+    background: #e2e8f0;
+    padding: 7px 14px;
+    font-size: 11px;
+    color: #334155;
+    font-weight: 600;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .desktop-body {
+    display: flex;
+    min-height: 410px;
+  }
+  .sidebar {
+    width: 210px;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sidebar .brand { font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+  .sidebar .org { font-size: 11px; color: #94a3b8; margin-bottom: 12px; }
+  .sidebar .nav-item {
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .sidebar .nav-item.active { background: #1d4ed8; color: #fff; }
+  .desk-main {
+    flex: 1;
+    padding: 16px 20px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .kpi {
+    background: #fff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .kpi .k-lbl { font-size: 11px; color: #475569; font-weight: 700; }
+  .kpi .k-val { font-size: 18px; color: #0f172a; font-weight: 800; margin-top: 4px; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div>
+    <h1>Wireframes Visuales — PetShop Gestión (v2.0)</h1>
+    <p>Sistema de componentes: React Native Paper (Material Design 3) · Escalado tipográfico nativo del dispositivo · App Híbrida (Android/iOS + Expo Web)</p>
+  </div>
+  <span class="badge-spec">WCAG 2.2 AA+ · Targets &ge; 48dp</span>
+</div>
+
+<div class="section-title">1. Autenticación y Punto de Venta (Comparativa Fuente Normal 1.0x vs. Fuente Grande del Dispositivo 1.35x)</div>
+
+<div class="grid">
+  <!-- S01 Login -->
+  <div class="phone-wrap">
+    <div class="screen-label">S01 · Iniciar Sesión (CU-02)<span class="screen-sub">Sin auto-registro · Fuente del sistema</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>WiFi · 92%</span></div>
+      <div class="content" style="justify-content:center;gap:14px;padding:20px;">
+        <div>
+          <div style="font-size:20px;font-weight:800;color:#1e3a8a;">PetShop Gestión</div>
+          <div class="wf-meta">Ingresá con tu cuenta asignada</div>
+        </div>
+        <div>
+          <div class="wf-label">Email</div>
+          <div class="wf-input">encargado@tienda.com</div>
+        </div>
+        <div>
+          <div class="wf-label">Contraseña</div>
+          <div class="wf-input"><span>••••••••••</span><span style="font-size:11px;color:#1d4ed8;font-weight:700;">Mostrar</span></div>
+        </div>
+        <div class="wf-btn">INICIAR SESIÓN</div>
+        <div class="wf-meta" style="text-align:center;font-size:11px;">¿Sin acceso? Solicitá tu cuenta al Administrador de tu cadena.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S02 POS Normal 1.0x -->
+  <div class="phone-wrap">
+    <div class="screen-label">S02 · Nueva Venta / POS (CU-03)<span class="screen-sub">Fuente Normal del Dispositivo (1.0x)</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>10:15</span><span>Suc. Centro</span></div>
+      <div class="appbar"><span>Nueva Venta</span><span class="chip">1 ítem</span></div>
+      <div class="content">
+        <div class="wf-input">🔍 Buscar producto o marca...</div>
+        <div class="wf-card">
+          <div class="wf-row">
+            <div>
+              <div class="wf-title">Dog Chow Adulto (20 kg)</div>
+              <div class="wf-meta">Stock: 45,5 kg (~2,2 bolsas)</div>
+            </div>
+            <span style="font-weight:800;color:#1e3a8a;font-size:13px;">$3.200/kg</span>
+          </div>
+          <div class="wf-seg">
+            <div class="active">Por Kg</div>
+            <div>Bolsa (20 kg)</div>
+          </div>
+          <div class="stepper">
+            <div class="step-box">−</div>
+            <div class="step-val">2,5 kg</div>
+            <div class="step-box">+</div>
+          </div>
+          <div class="wf-row">
+            <span class="wf-meta">Subtotal: <strong>$8.000</strong></span>
+            <span style="font-size:11px;color:#b91c1c;font-weight:700;">Terminar bolsa (CU-24)</span>
+          </div>
+        </div>
+        <div class="wf-card">
+          <div class="wf-row">
+            <div class="wf-title">Pro Plan Cachorro (15 kg)</div>
+            <span class="wf-alert-warn">! Stock bajo: 8 kg</span>
+          </div>
+          <div class="wf-btn-outline">+ Agregar a la venta</div>
+        </div>
+        <div style="margin-top:auto;">
+          <div class="wf-btn">CONFIRMAR VENTA · $8.000</div>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="tab active">🛒 Vender</div>
+        <div class="tab">📦 Stock</div>
+        <div class="tab">☰ Más</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S02 POS Large Font 1.35x -->
+  <div class="phone-wrap">
+    <div class="screen-label">S02 · Nueva Venta (Mismo Componente)<span class="screen-sub">Fuente Grande del Dispositivo (1.35x · Apilado automático)</span></div>
+    <div class="phone large-font">
+      <div class="statusbar"><span>10:15</span><span>Suc. Centro</span></div>
+      <div class="appbar"><span>Nueva Venta</span><span class="chip">1 ítem</span></div>
+      <div class="content">
+        <div class="wf-input" style="font-size:15px;">🔍 Buscar producto...</div>
+        <div class="wf-card">
+          <div class="wf-title">Dog Chow Adulto · Bolsa 20 kg</div>
+          <div class="wf-meta">Disponible: 45,5 kg · $3.200/kg</div>
+          <div class="wf-seg">
+            <div class="active">✓ Por Kg ($3.200/kg)</div>
+            <div>Bolsa entera ($60.000)</div>
+          </div>
+          <div class="stepper">
+            <div class="step-box">−</div>
+            <div class="step-val" style="font-size:16px;">2,5 kg</div>
+            <div class="step-box">+</div>
+          </div>
+          <div class="wf-title" style="color:#1e3a8a;">Subtotal: $8.000</div>
+          <div class="wf-btn-danger">¿Se terminó la bolsa? · Terminar bolsa</div>
+        </div>
+        <div style="margin-top:auto;">
+          <div class="wf-btn">CONFIRMAR VENTA ($8.000)</div>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="tab active">🛒 Vender</div>
+        <div class="tab">📦 Stock</div>
+        <div class="tab">☰ Más</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+<div class="section-title">2. Cierre de Bolsa (CU-24), Stock por Sucursal (CU-05/06/23) e Ingreso de Lote / Stock Inicial (CU-04)</div>
+
+<div class="grid">
+  <!-- S03 Dialog Terminar Bolsa -->
+  <div class="phone-wrap">
+    <div class="screen-label">S03 · Terminar Bolsa (CU-24)<span class="screen-sub">Dialog MD3 · Merma auditada sin alterar ventas</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>10:16</span><span>Suc. Centro</span></div>
+      <div class="content" style="background:rgba(15,23,42,0.45);justify-content:center;padding:18px;">
+        <div class="wf-card" style="padding:16px;gap:12px;border:2px solid #b91c1c;">
+          <div class="wf-title" style="font-size:15px;color:#991b1b;">Terminar bolsa abierta</div>
+          <div class="wf-meta"><strong>Dog Chow Adulto (20 kg)</strong><br/>Lote activo más antiguo: #104</div>
+          <div class="wf-alert-warn">
+            Remanente en sistema: 0,350 kg (350 g)<br/>
+            Se registrará como MERMA sin modificar tus ventas.
+          </div>
+          <div>
+            <div class="wf-label">Motivo (opcional)</div>
+            <div class="wf-input">Cierre físico de bolsa</div>
+          </div>
+          <div class="wf-btn" style="background:#b91c1c;">CONFIRMAR MERMA (0,350 kg)</div>
+          <div class="wf-btn-outline">Cancelar</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S04 Stock Sucursal -->
+  <div class="phone-wrap">
+    <div class="screen-label">S04 · Stock de Sucursal (CU-05 / CU-06)<span class="screen-sub">Precios y estado propios de la sucursal</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>10:20</span><span>Suc. Centro</span></div>
+      <div class="appbar"><span>Stock Sucursal</span><span class="chip">+ Ingresar</span></div>
+      <div class="content">
+        <div class="wf-input">🔍 Filtrar por producto o categoría</div>
+        <div class="wf-row" style="gap:6px;">
+          <span class="chip" style="background:#1e3a8a;color:#fff;padding:6px 10px;">Todos</span>
+          <span class="chip" style="background:#fef3c7;color:#78350f;padding:6px 10px;">! Stock bajo (1)</span>
+          <span class="chip" style="background:#e2e8f0;padding:6px 10px;">Valorización</span>
+        </div>
+        <div class="wf-card">
+          <div class="wf-title">Dog Chow Adulto · 20 kg</div>
+          <div class="wf-meta">Stock: <strong>45,5 kg</strong> · Mín: 20 kg</div>
+          <div class="wf-meta">Bolsa: $60.000 · Kg: $3.200</div>
+          <div class="wf-row">
+            <span class="wf-alert-ok">✓ Normal</span>
+            <span style="font-size:12px;color:#1d4ed8;font-weight:700;">Ver / Editar precio &rarr;</span>
+          </div>
+        </div>
+        <div class="wf-card" style="border-color:#d97706;">
+          <div class="wf-title">Pro Plan Cachorro · 15 kg</div>
+          <div class="wf-meta">Stock: <strong>8,0 kg</strong> · Mín: 15 kg</div>
+          <div class="wf-meta">Bolsa: $72.000 · Kg: $5.100</div>
+          <div class="wf-row">
+            <span class="wf-alert-warn">! Stock bajo</span>
+            <span style="font-size:12px;color:#1d4ed8;font-weight:700;">Ver / Editar precio &rarr;</span>
+          </div>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="tab">🛒 Vender</div>
+        <div class="tab active">📦 Stock</div>
+        <div class="tab">☰ Más</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S06 Ingreso de Mercaderia -->
+  <div class="phone-wrap">
+    <div class="screen-label">S06 · Ingreso de Mercadería (CU-04)<span class="screen-sub">Soporta lote normal y Stock Inicial de inicio de mes</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>10:25</span><span>Suc. Centro</span></div>
+      <div class="appbar"><span>&larr; Ingreso de Lote</span></div>
+      <div class="content">
+        <div>
+          <div class="wf-label">Producto</div>
+          <div class="wf-input"><span>Dog Chow Adulto (20 kg)</span><span>&#9662;</span></div>
+        </div>
+        <div class="wf-card" style="background:#eff6ff;border-color:#93c5fd;">
+          <div class="wf-meta" style="color:#1e3a8a;font-weight:700;">[✓] Carga de Stock Inicial (inicio de mes)</div>
+        </div>
+        <div class="wf-seg">
+          <div class="active">Por Bolsas</div>
+          <div>Por Kg</div>
+        </div>
+        <div>
+          <div class="wf-label">Cantidad recibida (bolsas)</div>
+          <div class="wf-input"><span>10</span><span class="wf-meta">= 200,0 kg</span></div>
+        </div>
+        <div>
+          <div class="wf-label">Costo por bolsa (o estimado inicial)</div>
+          <div class="wf-input"><span>$ 42.000</span><span class="wf-meta">$2.100 / kg</span></div>
+        </div>
+        <div style="margin-top:auto;">
+          <div class="wf-btn">GUARDAR LOTE EN STOCK</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+<div class="section-title">3. Panel de Administrador Multi-Sucursal (Expo Web Desktop · Dependiente de Sucursal y Consolidado)</div>
+
+<div class="desktop">
+  <div class="browser-bar">https://app.petshopgestion.com/admin &nbsp;·&nbsp; Expo Web (React Native Paper)</div>
+  <div class="desktop-body">
+    <div class="sidebar">
+      <div class="brand">PetShop Admin</div>
+      <div class="org">Org: Cadena Santa Fe</div>
+      <div class="nav-item active">📊 Resumen Consolidado</div>
+      <div class="nav-item">🏪 Sucursales (3)</div>
+      <div class="nav-item">👥 Encargados (4)</div>
+      <div class="nav-item">📦 Stock y Precios</div>
+      <div class="nav-item">📈 Reportes Mensuales</div>
+      <div class="nav-item" style="margin-top:auto;color:#94a3b8;">🚪 Cerrar Sesión</div>
+    </div>
+    <div class="desk-main">
+      <div class="wf-row">
+        <div>
+          <div style="font-size:17px;font-weight:800;color:#0f172a;">Tablero de Control — Noviembre 2026</div>
+          <div class="wf-meta">Visibilidad continua por sucursal vía eventos Apache Kafka</div>
+        </div>
+        <div class="wf-input" style="min-width:220px;"><span>Sucursal: Todas (Consolidado)</span><span>&#9662;</span></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="k-lbl">VENTAS CONSOLIDADAS (CU-14)</div>
+          <div class="k-val">$ 4.250.000</div>
+        </div>
+        <div class="kpi">
+          <div class="k-lbl">GASTOS FIJOS (CU-21)</div>
+          <div class="k-val">$ 620.000</div>
+        </div>
+        <div class="kpi" style="border-color:#15803d;background:#f0fdf4;">
+          <div class="k-lbl" style="color:#14532d;">RENTABILIDAD NETA FIFO (CU-22)</div>
+          <div class="k-val" style="color:#14532d;">$ 890.000</div>
+        </div>
+      </div>
+
+      <div class="wf-card">
+        <div class="wf-title">Alertas Activas (Consumidor Kafka: stock.bajo / rentabilidad)</div>
+        <div class="wf-alert-warn">! Sucursal Centro — Pro Plan Cachorro 15 kg: 8,0 kg disponibles (mínimo 15 kg)</div>
+      </div>
+
+      <div class="wf-card">
+        <div class="wf-row">
+          <div class="wf-title">Sucursales Activas (CU-12 / CU-16 / CU-17)</div>
+          <div class="wf-btn" style="padding:6px 14px;min-height:36px;font-size:12px;">+ Nueva Sucursal</div>
+        </div>
+        <div class="wf-row" style="border-top:1px solid #e2e8f0;padding-top:8px;">
+          <div><strong>Sucursal Centro</strong><div class="wf-meta">Calle Falsa 123 · Encargado: Fulano P.</div></div>
+          <div class="wf-meta">Ventas: <strong>$2.510.000</strong> · Stock valorizado: $1.8M</div>
+          <div class="wf-btn-outline" style="min-height:34px;padding:4px 10px;">Gestionar Sucursal &rarr;</div>
+        </div>
+        <div class="wf-row" style="border-top:1px solid #e2e8f0;padding-top:8px;">
+          <div><strong>Sucursal Norte</strong><div class="wf-meta">Av. Ejemplo 450 · Encargado: Sofía M.</div></div>
+          <div class="wf-meta">Ventas: <strong>$1.740.000</strong> · Stock valorizado: $1.1M</div>
+          <div class="wf-btn-outline" style="min-height:34px;padding:4px 10px;">Gestionar Sucursal &rarr;</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
