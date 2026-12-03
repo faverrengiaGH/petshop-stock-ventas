@@ -376,19 +376,19 @@ flowchart LR
 - **Excepciones:** `4.E1` Credenciales incorrectas ('Email o contraseña incorrectos'). `4.E2` Campos vacíos. `4.E3` Cuenta, sucursal u organización inactiva.
 - **Reglas de negocio:** `RN-02-1` Diferenciar acceso según rol (`ADMINISTRADOR` | `ENCARGADO`). `RN-02-2` Bloqueo temporal de 15 minutos tras 5 intentos fallidos.
 
-### CU-03 – Registrar venta (v2.0)
+### CU-03 – Registrar venta (v2.1)
 - **Dependencias:** `CU-02`, `CU-05`.
 - **Precondición:** El Encargado está autenticado en una sucursal activa con productos activos y stock > 0.
-- **Descripción:** Registra una venta seleccionando productos, formato (`BOLSA` o `KG`) y cantidad, descontando stock normalizado a `kg` mediante FIFO.
+- **Descripción:** Registra una venta multi-ítem seleccionando productos, formato (`BOLSA` o `KG` si tiene precio fraccionado), cantidad (`KG` + `Gramos`), redondeo opcional de total (`subtotalManual`) y cierre opcional de bolsa abierta, descontando stock en `kg` mediante FIFO.
 - **Secuencia normal:**
   1. Accede al módulo de ventas.
-  2. Sistema lista productos activos de la sucursal con `precio_venta_bolsa`, `precio_venta_kg` y `cantidad_disponible_kg`.
-  3. Encargado selecciona producto, formato (`BOLSA` o `KG`) y cantidad.
-  4. Sistema convierte a `kg_descontados` (`cantidad * peso_bolsa_kg` si es `BOLSA`; `cantidad` si es `KG`) y calcula el total.
-  5. Encargado confirma la venta.
-  6. Dentro de una transacción ACID en MySQL: valida stock, inserta `VENTA` y `DETALLE_VENTA`, consume lotes FIFO (`CONSUMO_LOTE`), actualiza `LOTE.cantidad_restante_kg` y `STOCK_SUCURSAL.cantidad_disponible_kg`. Luego publica evento Kafka `venta.registrada`.
+  2. Sistema lista productos activos de la sucursal (con etiqueta `En promoción (-X%)` si corresponde).
+  3. Encargado selecciona producto, formato y cantidad; opcionalmente ajusta el total a cobrar (`subtotalManual`, ej. `$7.100` → `$7.000`) y/o activa el toggle **"Terminar bolsa"** (solo en formato `KG`).
+  4. Sistema convierte a `kg_descontados`, calcula `descuento_promocion` (suma de promoción % y redondeo) y agrega al carrito.
+  5. Encargado confirma la venta (`Confirmar venta` o `Vender y terminar bolsa`).
+  6. Dentro de una transacción ACID en MySQL: valida stock, inserta `VENTA` y `DETALLE_VENTA`, consume lotes FIFO (`CONSUMO_LOTE`), descuenta merma en `AJUSTE_STOCK` si aplica y actualiza `STOCK_SUCURSAL`. Publica evento Kafka `venta.registrada` (y `stock.ajustado` / `stock.bajo`).
 - **Excepciones:** `4.E1` `kg_descontados > cantidad_disponible_kg` ('Stock insuficiente'). `4.E2` Sin productos seleccionados. `4.E3` Cantidad en formato `BOLSA` no es entera positiva.
-- **Reglas de negocio:** `RN-03-1` El stock se descuenta siempre en `kg` equivalentes al formato elegido. `RN-03-2` No se permite vender con stock en cero. `RN-03-3` Durante o después de la venta puede invocarse `CU-24` si se agotó físicamente una bolsa abierta.
+- **Reglas de negocio:** `RN-03-1` El stock se descuenta siempre en `kg` equivalentes al formato elegido. `RN-03-2` No se permite vender con stock en cero. `RN-03-3` El toggle `Terminar bolsa` solo aplica al formato `KG`.
 
 ### CU-04 – Registrar ingreso de mercadería (v2.0)
 - **Dependencias:** `CU-02`, `CU-05`.
@@ -408,15 +408,15 @@ flowchart LR
 - **Secuencia normal:** Lista los productos configurados en la sucursal (`STOCK_SUCURSAL`) con nombre, `peso_bolsa_kg`, `cantidad_disponible_kg`, equivalente aproximado en bolsas y estado (`normal` / `stock_bajo` / `inactivo`), con filtros por nombre o categoría.
 - **Reglas de negocio:** `RN-05-1` Alerta visual cuando `cantidad_disponible_kg <= stock_minimo_kg`. `RN-05-2` El Encargado solo ve su sucursal; el Administrador elige cualquiera de las sucursales de su `ORGANIZACION`.
 
-### CU-06 – Actualizar precio de venta (v2.0)
+### CU-06 – Actualizar precio de venta y promoción (v2.1)
 - **Dependencias:** `CU-02`, `CU-05`.
 - **Precondición:** Encargado (su sucursal) o Administrador (sucursal seleccionada) autenticado.
-- **Secuencia normal:** Selecciona producto de la sucursal, visualiza precios actuales (`precio_venta_bolsa`, `precio_venta_kg`) y margen FIFO, ingresa nuevos valores, previsualiza el margen resultante y confirma. Se actualiza `STOCK_SUCURSAL` y se publica `precio.actualizado` en Kafka.
-- **Reglas de negocio:** `RN-06-1` Mostrar margen resultante antes de confirmar. `RN-06-2` Ni `precio_venta_kg` ni `(precio_venta_bolsa / peso_bolsa_kg)` pueden ser menores al `precio_compra_kg` del lote más reciente.
+- **Secuencia normal:** Selecciona producto de la sucursal, visualiza precios actuales (`precio_venta_bolsa`, `precio_venta_kg` opcional), ingresa nuevos valores y/o `promocion_porcentaje` (`0–99%`), previsualiza el margen resultante y confirma. Se actualiza `STOCK_SUCURSAL` y se publica `precio.actualizado` en Kafka.
+- **Reglas de negocio:** `RN-06-1` Mostrar margen resultante antes de confirmar. `RN-06-2` El precio efectivo por kg (con promoción aplicada) no puede ser menor al `precio_compra_kg` del lote más reciente.
 
-### CU-07 – Generar reporte mensual (v1.1)
+### CU-07 – Generar reporte mensual (v1.2)
 - **Actor:** Encargado (su sucursal) o Administrador (sucursal seleccionada).
-- **Secuencia normal:** Selecciona mes/año (no futuro). Muestra total facturado, top 5 productos por cantidad y monto, ganancia bruta FIFO, mermas (`AJUSTE_STOCK`), gastos fijos y comparativo con el mes anterior.
+- **Secuencia normal:** Selecciona período (`AAAA-MM`, no futuro). Muestra total facturado, **total descontado por promociones y redondeos**, top 5 productos por cantidad y monto (con su descuento), ganancia bruta FIFO, mermas (`AJUSTE_STOCK`), gastos fijos y rentabilidad neta.
 
 ### CU-08 – Consultar valorización de stock (v2.0)
 - **Actor:** Encargado o Administrador.
@@ -426,13 +426,13 @@ flowchart LR
 - **Actor:** Encargado (su sucursal) o Administrador (sucursal seleccionada).
 - **Descripción:** Desactiva `STOCK_SUCURSAL.activo = false` para esa sucursal específica sin afectar otras sucursales ni el historial. Si tiene stock > 0, solicita confirmación explícita.
 
-### CU-10 – Gestionar anotaciones y CU-15 – Ver anotaciones (v1.1)
+### CU-10 – Gestionar anotaciones, Contactos y CU-15 – Ver anotaciones (v1.2)
 - **Actor:** Encargado o Administrador (por sucursal).
-- **Descripción:** Crear, editar, eliminar y consultar notas de texto libre (1 a 2000 caracteres) asociadas a la sucursal, ordenadas de más reciente a más antigua.
+- **Descripción:** Crear, editar, eliminar y consultar notas de texto libre (1 a 2000 caracteres) visibles desde la pantalla de `Inicio`, además de un apartado de **Contactos** (`nombre`, `telefono`, `detalle`) para teléfonos útiles de la sucursal.
 
-### CU-11 – Registrar gasto fijo (v1.1)
+### CU-11 – Gestionar gastos fijos (v1.2)
 - **Actor:** Encargado (su sucursal) o Administrador (sucursal seleccionada).
-- **Descripción:** Registra `GASTO_FIJO` (`descripcion`, `monto > 0`, `periodo AAAA-MM`) asociado a la sucursal y publica `gasto.registrado` en Kafka.
+- **Descripción:** Registrar, editar y eliminar `GASTO_FIJO` (`descripcion`, `monto > 0`, `periodo AAAA-MM`) asociado a la sucursal y publicar `gasto.registrado` en Kafka.
 
 ### CU-12, CU-16, CU-17 – Gestión de Sucursales (v2.1)
 - **Actor:** Administrador (exclusivo).
@@ -615,14 +615,15 @@ erDiagram
 | `SUCURSAL` | `id_sucursal` INT PK, `id_organizacion` INT FK, `nombre` VARCHAR(80), `direccion` VARCHAR(150), `activa` BOOLEAN | `UNIQUE(id_organizacion, nombre)`. |
 | `USUARIO` | `id_usuario` INT PK, `id_organizacion` INT FK, `id_sucursal` INT FK NULL, `nombre` VARCHAR(100), `email` VARCHAR(120) UK, `password_hash` VARCHAR(255), `rol` ENUM('ENCARGADO','ADMINISTRADOR'), `activo` BOOLEAN | `id_sucursal` obligatorio si `ENCARGADO`; `NULL` si `ADMINISTRADOR`. |
 | `PRODUCTO` | `id_producto` INT PK, `id_organizacion` INT FK, `nombre` VARCHAR(120), `marca` VARCHAR(60), `categoria` VARCHAR(60), `peso_bolsa_kg` DECIMAL(10,3) | Catálogo por organización; `peso_bolsa_kg > 0`. |
-| `STOCK_SUCURSAL` | `id_sucursal` INT PK/FK, `id_producto` INT PK/FK, `cantidad_disponible_kg` DECIMAL(10,3), `precio_venta_bolsa` DECIMAL(10,2) NULL, `precio_venta_kg` DECIMAL(10,2) NULL, `stock_minimo_kg` DECIMAL(10,3), `activo` BOOLEAN | Precios, umbral y estado propios de cada sucursal. |
+| `STOCK_SUCURSAL` | `id_sucursal` INT PK/FK, `id_producto` INT PK/FK, `cantidad_disponible_kg` DECIMAL(10,3), `precio_venta_bolsa` DECIMAL(10,2) NULL, `precio_venta_kg` DECIMAL(10,2) NULL, `promocion_porcentaje` DECIMAL(5,2) NULL, `stock_minimo_kg` DECIMAL(10,3), `activo` BOOLEAN | Precios, promoción (`%`), umbral y estado propios de cada sucursal. |
 | `LOTE` | `id_lote` INT PK, `id_producto` INT FK, `id_sucursal` INT FK, `id_usuario` INT FK, `cantidad_ingresada_kg` DECIMAL(10,3), `cantidad_restante_kg` DECIMAL(10,3), `precio_compra_kg` DECIMAL(10,2), `es_stock_inicial` BOOLEAN, `fecha_ingreso` DATE | Base FIFO en `kg`. `precio_compra_kg > 0`. |
 | `VENTA` | `id_venta` INT PK, `id_sucursal` INT FK, `id_usuario` INT FK, `fecha_hora` DATETIME, `total` DECIMAL(10,2) | Cabecera de operación de venta. |
-| `DETALLE_VENTA` | `id_detalle` INT PK, `id_venta` INT FK, `id_producto` INT FK, `formato` ENUM('BOLSA','KG'), `cantidad` DECIMAL(10,3), `kg_descontados` DECIMAL(10,3), `precio_aplicado` DECIMAL(10,2), `subtotal` DECIMAL(10,2) | `kg_descontados` vincula venta con stock en `kg`. |
+| `DETALLE_VENTA` | `id_detalle` INT PK, `id_venta` INT FK, `id_producto` INT FK, `formato` ENUM('BOLSA','KG'), `cantidad` DECIMAL(10,3), `kg_descontados` DECIMAL(10,3), `precio_aplicado` DECIMAL(10,2), `descuento_promocion` DECIMAL(10,2), `subtotal` DECIMAL(10,2) | `kg_descontados` vincula con `kg`; `descuento_promocion` registra promos y redondeos. |
 | `CONSUMO_LOTE` | `id_detalle` INT PK/FK, `id_lote` INT PK/FK, `cantidad_consumida_kg` DECIMAL(10,3), `costo_unitario_kg` DECIMAL(10,2) | Copia histórica del costo FIFO consumido. |
 | `AJUSTE_STOCK` | `id_ajuste` INT PK, `id_sucursal` INT FK, `id_producto` INT FK, `id_lote` INT FK, `id_usuario` INT FK, `tipo` ENUM('MERMA_CIERRE_BOLSA','AJUSTE_MANUAL'), `cantidad_kg` DECIMAL(10,3), `motivo` VARCHAR(255), `fecha_hora` DATETIME | Auditoría de cierre físico de bolsas ("Terminar bolsa"). |
 | `GASTO_FIJO` | `id_gasto` INT PK, `id_sucursal` INT FK, `descripcion` VARCHAR(150), `monto` DECIMAL(10,2), `periodo` CHAR(7) | Formato `AAAA-MM`. |
 | `ANOTACION` | `id_anotacion` INT PK, `id_sucursal` INT FK, `id_usuario` INT FK, `contenido` TEXT, `fecha_creacion` DATETIME | 1 a 2000 caracteres. |
+| `CONTACTO_SUCURSAL` | `id_contacto` INT PK, `id_sucursal` INT FK, `nombre` VARCHAR(100), `telefono` VARCHAR(40), `detalle` VARCHAR(150) NULL | Agenda rápida de teléfonos útiles por sucursal. |
 
 ## 3. Base de Datos y Particularidades Técnicas
 - **Motor:** MySQL Community Edition accedido mediante **Prisma ORM**.
