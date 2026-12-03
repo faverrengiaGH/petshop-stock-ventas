@@ -12,12 +12,12 @@ Sistema comercial SaaS multi-cliente para pequeñas y medianas cadenas de tienda
 | Rol | Alcance | Dispositivo principal |
 | --- | --- | --- |
 | **Administrador (Dueño/Cliente)** | Opera múltiples sucursales dentro de su `ORGANIZACION`. Crea/edita/da de baja sucursales y encargados. Edita precios/productos por sucursal. Consulta stock, valorización FIFO y reportes consolidados. | Web o Móvil (Expo) |
-| **Encargado** | Opera exclusivamente dentro de la `SUCURSAL` a la que está asignado. Registra y consulta ventas de su sucursal (bolsa o kg), aplica cierre/terminación de bolsa, ingresa lotes de mercadería, edita precios/productos de su sucursal, registra gastos fijos y gestiona anotaciones. | Móvil Android/iOS o Web (Expo) |
+| **Encargado** | Opera exclusivamente dentro de la `SUCURSAL` a la que está asignado. Inicia en la pantalla `Inicio` (anotaciones visibles + accesos rápidos), registra y consulta ventas de su sucursal (bolsa o kg con redondeo y cierre de bolsa), crea productos con marcas/categorías normalizadas, ingresa lotes, edita precios y promociones (`%`) de su sucursal, gestiona gastos fijos, anotaciones y contactos. | Móvil Android/iOS o Web (Expo) |
 
 ## 4. Reglas Fundamentales del Dominio
 1. **Stock unificado en kilogramos (`kg`):** todo lote y stock disponible se almacena en `kg`. Al vender una bolsa cerrada, se descuentan `peso_bolsa_kg` kg.
 2. **Terminar bolsa (merma operativa):** ante diferencias físicas por fraccionamiento manual, el encargado puede ejecutar "Terminar bolsa" para saldar el remanente del lote activo como merma auditada (`AJUSTE_STOCK`), sin falsear el peso de una venta.
-3. **Precios y stock mínimo por sucursal:** cada sucursal define sus propios precios de venta (bolsa y kg), umbral de stock mínimo y estado activo del producto (`STOCK_SUCURSAL`).
+3. **Precios, promociones y stock mínimo por sucursal:** cada sucursal define sus propios precios de venta (bolsa y kg opcional para bolsas cerradas), porcentaje de promoción (`%`), umbral de stock mínimo y estado activo del producto (`STOCK_SUCURSAL`). En mostrador se puede redondear el precio de venta y la diferencia se contabiliza en el reporte mensual de descuentos/promociones.
 4. **Inicio de mes / Stock inicial:** al comenzar a operar el sistema (idealmente al inicio de un mes), el stock existente se carga como un lote inicial con `precio_compra_unitario > 0` (costo estimado o de reposición vigente) para garantizar continuidad del cálculo FIFO.
 5. **Sin transferencias directas entre sucursales:** cada sucursal gestiona su stock físico de manera independiente; la visibilidad entre sucursales es exclusiva del Administrador.
 

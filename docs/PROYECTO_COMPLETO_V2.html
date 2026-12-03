@@ -472,24 +472,24 @@
 <li><strong>Excepciones:</strong> <code>4.E1</code> Credenciales incorrectas (&#x27;Email o contraseña incorrectos&#x27;). <code>4.E2</code> Campos vacíos. <code>4.E3</code> Cuenta, sucursal u organización inactiva.</li>
 <li><strong>Reglas de negocio:</strong> <code>RN-02-1</code> Diferenciar acceso según rol (<code>ADMINISTRADOR</code> | <code>ENCARGADO</code>). <code>RN-02-2</code> Bloqueo temporal de 15 minutos tras 5 intentos fallidos.</li>
 </ul>
-<h3>CU-03 – Registrar venta (v2.0)</h3>
+<h3>CU-03 – Registrar venta (v2.1)</h3>
 <ul>
 <li><strong>Dependencias:</strong> <code>CU-02</code>, <code>CU-05</code>.</li>
 <li><strong>Precondición:</strong> El Encargado está autenticado en una sucursal activa con productos activos y stock &gt; 0.</li>
-<li><strong>Descripción:</strong> Registra una venta seleccionando productos, formato (<code>BOLSA</code> o <code>KG</code>) y cantidad, descontando stock normalizado a <code>kg</code> mediante FIFO.</li>
+<li><strong>Descripción:</strong> Registra una venta multi-ítem seleccionando productos, formato (<code>BOLSA</code> o <code>KG</code> si tiene precio fraccionado), cantidad (<code>KG</code> + <code>Gramos</code>), redondeo opcional de total (<code>subtotalManual</code>) y cierre opcional de bolsa abierta, descontando stock en <code>kg</code> mediante FIFO.</li>
 <li><strong>Secuencia normal:</strong></li>
 </ul>
 <ol>
 <li>Accede al módulo de ventas.</li>
-<li>Sistema lista productos activos de la sucursal con <code>precio_venta_bolsa</code>, <code>precio_venta_kg</code> y <code>cantidad_disponible_kg</code>.</li>
-<li>Encargado selecciona producto, formato (<code>BOLSA</code> o <code>KG</code>) y cantidad.</li>
-<li>Sistema convierte a <code>kg_descontados</code> (<code>cantidad * peso_bolsa_kg</code> si es <code>BOLSA</code>; <code>cantidad</code> si es <code>KG</code>) y calcula el total.</li>
-<li>Encargado confirma la venta.</li>
-<li>Dentro de una transacción ACID en MySQL: valida stock, inserta <code>VENTA</code> y <code>DETALLE_VENTA</code>, consume lotes FIFO (<code>CONSUMO_LOTE</code>), actualiza <code>LOTE.cantidad_restante_kg</code> y <code>STOCK_SUCURSAL.cantidad_disponible_kg</code>. Luego publica evento Kafka <code>venta.registrada</code>.</li>
+<li>Sistema lista productos activos de la sucursal (con etiqueta <code>En promoción (-X%)</code> si corresponde).</li>
+<li>Encargado selecciona producto, formato y cantidad; opcionalmente ajusta el total a cobrar (<code>subtotalManual</code>, ej. <code>$7.100</code> → <code>$7.000</code>) y/o activa el toggle <strong>&quot;Terminar bolsa&quot;</strong> (solo en formato <code>KG</code>).</li>
+<li>Sistema convierte a <code>kg_descontados</code>, calcula <code>descuento_promocion</code> (suma de promoción % y redondeo) y agrega al carrito.</li>
+<li>Encargado confirma la venta (<code>Confirmar venta</code> o <code>Vender y terminar bolsa</code>).</li>
+<li>Dentro de una transacción ACID en MySQL: valida stock, inserta <code>VENTA</code> y <code>DETALLE_VENTA</code>, consume lotes FIFO (<code>CONSUMO_LOTE</code>), descuenta merma en <code>AJUSTE_STOCK</code> si aplica y actualiza <code>STOCK_SUCURSAL</code>. Publica evento Kafka <code>venta.registrada</code> (y <code>stock.ajustado</code> / <code>stock.bajo</code>).</li>
 </ol>
 <ul>
 <li><strong>Excepciones:</strong> <code>4.E1</code> <code>kg_descontados &gt; cantidad_disponible_kg</code> (&#x27;Stock insuficiente&#x27;). <code>4.E2</code> Sin productos seleccionados. <code>4.E3</code> Cantidad en formato <code>BOLSA</code> no es entera positiva.</li>
-<li><strong>Reglas de negocio:</strong> <code>RN-03-1</code> El stock se descuenta siempre en <code>kg</code> equivalentes al formato elegido. <code>RN-03-2</code> No se permite vender con stock en cero. <code>RN-03-3</code> Durante o después de la venta puede invocarse <code>CU-24</code> si se agotó físicamente una bolsa abierta.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-03-1</code> El stock se descuenta siempre en <code>kg</code> equivalentes al formato elegido. <code>RN-03-2</code> No se permite vender con stock en cero. <code>RN-03-3</code> El toggle <code>Terminar bolsa</code> solo aplica al formato <code>KG</code>.</li>
 </ul>
 <h3>CU-04 – Registrar ingreso de mercadería (v2.0)</h3>
 <ul>
@@ -515,17 +515,17 @@
 <li><strong>Secuencia normal:</strong> Lista los productos configurados en la sucursal (<code>STOCK_SUCURSAL</code>) con nombre, <code>peso_bolsa_kg</code>, <code>cantidad_disponible_kg</code>, equivalente aproximado en bolsas y estado (<code>normal</code> / <code>stock_bajo</code> / <code>inactivo</code>), con filtros por nombre o categoría.</li>
 <li><strong>Reglas de negocio:</strong> <code>RN-05-1</code> Alerta visual cuando <code>cantidad_disponible_kg &lt;= stock_minimo_kg</code>. <code>RN-05-2</code> El Encargado solo ve su sucursal; el Administrador elige cualquiera de las sucursales de su <code>ORGANIZACION</code>.</li>
 </ul>
-<h3>CU-06 – Actualizar precio de venta (v2.0)</h3>
+<h3>CU-06 – Actualizar precio de venta y promoción (v2.1)</h3>
 <ul>
 <li><strong>Dependencias:</strong> <code>CU-02</code>, <code>CU-05</code>.</li>
 <li><strong>Precondición:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada) autenticado.</li>
-<li><strong>Secuencia normal:</strong> Selecciona producto de la sucursal, visualiza precios actuales (<code>precio_venta_bolsa</code>, <code>precio_venta_kg</code>) y margen FIFO, ingresa nuevos valores, previsualiza el margen resultante y confirma. Se actualiza <code>STOCK_SUCURSAL</code> y se publica <code>precio.actualizado</code> en Kafka.</li>
-<li><strong>Reglas de negocio:</strong> <code>RN-06-1</code> Mostrar margen resultante antes de confirmar. <code>RN-06-2</code> Ni <code>precio_venta_kg</code> ni <code>(precio_venta_bolsa / peso_bolsa_kg)</code> pueden ser menores al <code>precio_compra_kg</code> del lote más reciente.</li>
+<li><strong>Secuencia normal:</strong> Selecciona producto de la sucursal, visualiza precios actuales (<code>precio_venta_bolsa</code>, <code>precio_venta_kg</code> opcional), ingresa nuevos valores y/o <code>promocion_porcentaje</code> (<code>0–99%</code>), previsualiza el margen resultante y confirma. Se actualiza <code>STOCK_SUCURSAL</code> y se publica <code>precio.actualizado</code> en Kafka.</li>
+<li><strong>Reglas de negocio:</strong> <code>RN-06-1</code> Mostrar margen resultante antes de confirmar. <code>RN-06-2</code> El precio efectivo por kg (con promoción aplicada) no puede ser menor al <code>precio_compra_kg</code> del lote más reciente.</li>
 </ul>
-<h3>CU-07 – Generar reporte mensual (v1.1)</h3>
+<h3>CU-07 – Generar reporte mensual (v1.2)</h3>
 <ul>
 <li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
-<li><strong>Secuencia normal:</strong> Selecciona mes/año (no futuro). Muestra total facturado, top 5 productos por cantidad y monto, ganancia bruta FIFO, mermas (<code>AJUSTE_STOCK</code>), gastos fijos y comparativo con el mes anterior.</li>
+<li><strong>Secuencia normal:</strong> Selecciona período (<code>AAAA-MM</code>, no futuro). Muestra total facturado, <strong>total descontado por promociones y redondeos</strong>, top 5 productos por cantidad y monto (con su descuento), ganancia bruta FIFO, mermas (<code>AJUSTE_STOCK</code>), gastos fijos y rentabilidad neta.</li>
 </ul>
 <h3>CU-08 – Consultar valorización de stock (v2.0)</h3>
 <ul>
@@ -537,15 +537,15 @@
 <li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
 <li><strong>Descripción:</strong> Desactiva <code>STOCK_SUCURSAL.activo = false</code> para esa sucursal específica sin afectar otras sucursales ni el historial. Si tiene stock &gt; 0, solicita confirmación explícita.</li>
 </ul>
-<h3>CU-10 – Gestionar anotaciones y CU-15 – Ver anotaciones (v1.1)</h3>
+<h3>CU-10 – Gestionar anotaciones, Contactos y CU-15 – Ver anotaciones (v1.2)</h3>
 <ul>
 <li><strong>Actor:</strong> Encargado o Administrador (por sucursal).</li>
-<li><strong>Descripción:</strong> Crear, editar, eliminar y consultar notas de texto libre (1 a 2000 caracteres) asociadas a la sucursal, ordenadas de más reciente a más antigua.</li>
+<li><strong>Descripción:</strong> Crear, editar, eliminar y consultar notas de texto libre (1 a 2000 caracteres) visibles desde la pantalla de <code>Inicio</code>, además de un apartado de <strong>Contactos</strong> (<code>nombre</code>, <code>telefono</code>, <code>detalle</code>) para teléfonos útiles de la sucursal.</li>
 </ul>
-<h3>CU-11 – Registrar gasto fijo (v1.1)</h3>
+<h3>CU-11 – Gestionar gastos fijos (v1.2)</h3>
 <ul>
 <li><strong>Actor:</strong> Encargado (su sucursal) o Administrador (sucursal seleccionada).</li>
-<li><strong>Descripción:</strong> Registra <code>GASTO_FIJO</code> (<code>descripcion</code>, <code>monto &gt; 0</code>, <code>periodo AAAA-MM</code>) asociado a la sucursal y publica <code>gasto.registrado</code> en Kafka.</li>
+<li><strong>Descripción:</strong> Registrar, editar y eliminar <code>GASTO_FIJO</code> (<code>descripcion</code>, <code>monto &gt; 0</code>, <code>periodo AAAA-MM</code>) asociado a la sucursal y publicar <code>gasto.registrado</code> en Kafka.</li>
 </ul>
 <h3>CU-12, CU-16, CU-17 – Gestión de Sucursales (v2.1)</h3>
 <ul>
@@ -728,14 +728,15 @@
 <tr><td><code>SUCURSAL</code></td><td><code>id_sucursal</code> INT PK, <code>id_organizacion</code> INT FK, <code>nombre</code> VARCHAR(80), <code>direccion</code> VARCHAR(150), <code>activa</code> BOOLEAN</td><td><code>UNIQUE(id_organizacion, nombre)</code>.</td></tr>
 <tr><td><code>USUARIO</code></td><td><code>id_usuario</code> INT PK, <code>id_organizacion</code> INT FK, <code>id_sucursal</code> INT FK NULL, <code>nombre</code> VARCHAR(100), <code>email</code> VARCHAR(120) UK, <code>password_hash</code> VARCHAR(255), <code>rol</code> ENUM(&#x27;ENCARGADO&#x27;,&#x27;ADMINISTRADOR&#x27;), <code>activo</code> BOOLEAN</td><td><code>id_sucursal</code> obligatorio si <code>ENCARGADO</code>; <code>NULL</code> si <code>ADMINISTRADOR</code>.</td></tr>
 <tr><td><code>PRODUCTO</code></td><td><code>id_producto</code> INT PK, <code>id_organizacion</code> INT FK, <code>nombre</code> VARCHAR(120), <code>marca</code> VARCHAR(60), <code>categoria</code> VARCHAR(60), <code>peso_bolsa_kg</code> DECIMAL(10,3)</td><td>Catálogo por organización; <code>peso_bolsa_kg &gt; 0</code>.</td></tr>
-<tr><td><code>STOCK_SUCURSAL</code></td><td><code>id_sucursal</code> INT PK/FK, <code>id_producto</code> INT PK/FK, <code>cantidad_disponible_kg</code> DECIMAL(10,3), <code>precio_venta_bolsa</code> DECIMAL(10,2) NULL, <code>precio_venta_kg</code> DECIMAL(10,2) NULL, <code>stock_minimo_kg</code> DECIMAL(10,3), <code>activo</code> BOOLEAN</td><td>Precios, umbral y estado propios de cada sucursal.</td></tr>
+<tr><td><code>STOCK_SUCURSAL</code></td><td><code>id_sucursal</code> INT PK/FK, <code>id_producto</code> INT PK/FK, <code>cantidad_disponible_kg</code> DECIMAL(10,3), <code>precio_venta_bolsa</code> DECIMAL(10,2) NULL, <code>precio_venta_kg</code> DECIMAL(10,2) NULL, <code>promocion_porcentaje</code> DECIMAL(5,2) NULL, <code>stock_minimo_kg</code> DECIMAL(10,3), <code>activo</code> BOOLEAN</td><td>Precios, promoción (<code>%</code>), umbral y estado propios de cada sucursal.</td></tr>
 <tr><td><code>LOTE</code></td><td><code>id_lote</code> INT PK, <code>id_producto</code> INT FK, <code>id_sucursal</code> INT FK, <code>id_usuario</code> INT FK, <code>cantidad_ingresada_kg</code> DECIMAL(10,3), <code>cantidad_restante_kg</code> DECIMAL(10,3), <code>precio_compra_kg</code> DECIMAL(10,2), <code>es_stock_inicial</code> BOOLEAN, <code>fecha_ingreso</code> DATE</td><td>Base FIFO en <code>kg</code>. <code>precio_compra_kg &gt; 0</code>.</td></tr>
 <tr><td><code>VENTA</code></td><td><code>id_venta</code> INT PK, <code>id_sucursal</code> INT FK, <code>id_usuario</code> INT FK, <code>fecha_hora</code> DATETIME, <code>total</code> DECIMAL(10,2)</td><td>Cabecera de operación de venta.</td></tr>
-<tr><td><code>DETALLE_VENTA</code></td><td><code>id_detalle</code> INT PK, <code>id_venta</code> INT FK, <code>id_producto</code> INT FK, <code>formato</code> ENUM(&#x27;BOLSA&#x27;,&#x27;KG&#x27;), <code>cantidad</code> DECIMAL(10,3), <code>kg_descontados</code> DECIMAL(10,3), <code>precio_aplicado</code> DECIMAL(10,2), <code>subtotal</code> DECIMAL(10,2)</td><td><code>kg_descontados</code> vincula venta con stock en <code>kg</code>.</td></tr>
+<tr><td><code>DETALLE_VENTA</code></td><td><code>id_detalle</code> INT PK, <code>id_venta</code> INT FK, <code>id_producto</code> INT FK, <code>formato</code> ENUM(&#x27;BOLSA&#x27;,&#x27;KG&#x27;), <code>cantidad</code> DECIMAL(10,3), <code>kg_descontados</code> DECIMAL(10,3), <code>precio_aplicado</code> DECIMAL(10,2), <code>descuento_promocion</code> DECIMAL(10,2), <code>subtotal</code> DECIMAL(10,2)</td><td><code>kg_descontados</code> vincula con <code>kg</code>; <code>descuento_promocion</code> registra promos y redondeos.</td></tr>
 <tr><td><code>CONSUMO_LOTE</code></td><td><code>id_detalle</code> INT PK/FK, <code>id_lote</code> INT PK/FK, <code>cantidad_consumida_kg</code> DECIMAL(10,3), <code>costo_unitario_kg</code> DECIMAL(10,2)</td><td>Copia histórica del costo FIFO consumido.</td></tr>
 <tr><td><code>AJUSTE_STOCK</code></td><td><code>id_ajuste</code> INT PK, <code>id_sucursal</code> INT FK, <code>id_producto</code> INT FK, <code>id_lote</code> INT FK, <code>id_usuario</code> INT FK, <code>tipo</code> ENUM(&#x27;MERMA_CIERRE_BOLSA&#x27;,&#x27;AJUSTE_MANUAL&#x27;), <code>cantidad_kg</code> DECIMAL(10,3), <code>motivo</code> VARCHAR(255), <code>fecha_hora</code> DATETIME</td><td>Auditoría de cierre físico de bolsas (&quot;Terminar bolsa&quot;).</td></tr>
 <tr><td><code>GASTO_FIJO</code></td><td><code>id_gasto</code> INT PK, <code>id_sucursal</code> INT FK, <code>descripcion</code> VARCHAR(150), <code>monto</code> DECIMAL(10,2), <code>periodo</code> CHAR(7)</td><td>Formato <code>AAAA-MM</code>.</td></tr>
 <tr><td><code>ANOTACION</code></td><td><code>id_anotacion</code> INT PK, <code>id_sucursal</code> INT FK, <code>id_usuario</code> INT FK, <code>contenido</code> TEXT, <code>fecha_creacion</code> DATETIME</td><td>1 a 2000 caracteres.</td></tr>
+<tr><td><code>CONTACTO_SUCURSAL</code></td><td><code>id_contacto</code> INT PK, <code>id_sucursal</code> INT FK, <code>nombre</code> VARCHAR(100), <code>telefono</code> VARCHAR(40), <code>detalle</code> VARCHAR(150) NULL</td><td>Agenda rápida de teléfonos útiles por sucursal.</td></tr>
 </tbody></table>
 <h2>3. Base de Datos y Particularidades Técnicas</h2>
 <ul>
