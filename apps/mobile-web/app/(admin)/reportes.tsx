@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Divider, Text, TextInput } from 'react-native-paper';
+import { Card, Divider, Text } from 'react-native-paper';
+import { PeriodoPicker } from '../../src/components/PeriodoPicker';
 import { useStore } from '../../src/context/StoreContext';
 import { COLORS } from '../../src/theme/theme';
 
@@ -39,7 +40,7 @@ export default function ReportesConsolidadosScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
-      <TextInput label="Período consolidado (AAAA-MM)" value={periodo} onChangeText={setPeriodo} mode="outlined" style={styles.input} />
+      <PeriodoPicker value={periodo} onChange={setPeriodo} label="Período consolidado" />
 
       <Card mode="outlined" style={styles.card}>
         <Card.Content style={styles.content}>

@@ -10,5 +10,5 @@ export default function Index() {
   if (usuario.rol === 'ADMINISTRADOR') {
     return <Redirect href="/(admin)/resumen" />;
   }
-  return <Redirect href="/(encargado)/vender" />;
+  return <Redirect href="/(encargado)/(tabs)/inicio" />;
 }

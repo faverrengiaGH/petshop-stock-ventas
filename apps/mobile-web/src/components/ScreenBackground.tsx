@@ -5,13 +5,13 @@ import { StyleSheet, View } from 'react-native';
 import { COLORS } from '../theme/theme';
 
 /**
- * Fondo con gradiente Deep Teal definido y huellitas en baja-media opacidad
- * que combinan con la paleta manteniendo alto contraste con las tarjetas blancas.
+ * Fondo oscuro Deep Teal (#17645E -> #183634) con huellitas claras (#D8EAE7 / #63A49A)
+ * para que las tarjetas blancas destaquen con alto contraste.
  */
 export function ScreenBackground({ children }: { children: React.ReactNode }) {
   return (
     <LinearGradient
-      colors={[COLORS.background, '#DDECE9', COLORS.backgroundEnd]}
+      colors={[COLORS.primary, '#174C48', COLORS.text]}
       locations={[0, 0.55, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
@@ -20,25 +20,25 @@ export function ScreenBackground({ children }: { children: React.ReactNode }) {
       <View pointerEvents="none" style={styles.pawsLayer}>
         <MaterialCommunityIcons
           name="paw"
-          size={96}
-          color={COLORS.secondary}
+          size={98}
+          color={COLORS.accent}
           style={styles.pawTopRight}
         />
         <MaterialCommunityIcons
           name="paw"
-          size={52}
+          size={54}
           color={COLORS.secondary}
           style={styles.pawMidRight}
         />
         <MaterialCommunityIcons
           name="paw"
-          size={72}
-          color={COLORS.secondary}
+          size={76}
+          color={COLORS.accent}
           style={styles.pawBottomLeft}
         />
         <MaterialCommunityIcons
           name="paw"
-          size={44}
+          size={46}
           color={COLORS.secondary}
           style={styles.pawBottomCenter}
         />
@@ -62,30 +62,30 @@ const styles = StyleSheet.create({
   },
   pawTopRight: {
     position: 'absolute',
-    top: 14,
+    top: 16,
     right: -10,
-    opacity: 0.2,
+    opacity: 0.22,
     transform: [{ rotate: '18deg' }],
   },
   pawMidRight: {
     position: 'absolute',
-    top: 118,
+    top: 122,
     right: 54,
-    opacity: 0.16,
+    opacity: 0.24,
     transform: [{ rotate: '32deg' }],
   },
   pawBottomLeft: {
     position: 'absolute',
-    bottom: 22,
+    bottom: 24,
     left: -8,
-    opacity: 0.2,
+    opacity: 0.22,
     transform: [{ rotate: '-20deg' }],
   },
   pawBottomCenter: {
     position: 'absolute',
-    bottom: 84,
+    bottom: 86,
     left: 66,
-    opacity: 0.15,
+    opacity: 0.2,
     transform: [{ rotate: '-8deg' }],
   },
   content: {

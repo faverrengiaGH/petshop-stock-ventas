@@ -1,19 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { useAuth } from '../../../src/context/AuthContext';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
 import { COLORS } from '../../../src/theme/theme';
 
 export default function EncargadoTabsLayout() {
-  const { usuario } = useAuth();
   const { isLargeFont } = useDeviceFontScale();
-  const sucursal = usuario?.sucursalNombre ?? 'Sucursal';
 
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: COLORS.surface },
-        headerTintColor: COLORS.text,
+        headerStyle: { backgroundColor: COLORS.primary },
+        headerTintColor: COLORS.surface,
+        headerTitleStyle: { fontFamily: 'SourceSans3_700Bold' },
         headerShadowVisible: false,
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.mutedText,
@@ -34,10 +32,21 @@ export default function EncargadoTabsLayout() {
       }}
     >
       <Tabs.Screen
+        name="inicio"
+        options={{
+          title: 'Inicio',
+          headerTitle: 'Inicio',
+          tabBarStyle: { display: 'none' },
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="home-outline" size={size} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="vender"
         options={{
           title: 'Vender',
-          headerTitle: `${sucursal} · Nueva Venta`,
+          headerTitle: 'Nueva Venta',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="cart-outline" size={size} color={color as string} />
           ),
@@ -47,7 +56,7 @@ export default function EncargadoTabsLayout() {
         name="stock"
         options={{
           title: 'Stock',
-          headerTitle: `${sucursal} · Stock`,
+          headerTitle: 'Stock',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="package-variant-closed" size={size} color={color as string} />
           ),
@@ -57,7 +66,7 @@ export default function EncargadoTabsLayout() {
         name="mas"
         options={{
           title: 'Más',
-          headerTitle: 'Operación y Cuenta',
+          headerTitle: 'Cuenta y Operaciones',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="menu" size={size} color={color as string} />
           ),

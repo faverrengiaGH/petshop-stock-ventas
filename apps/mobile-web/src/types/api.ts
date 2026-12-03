@@ -40,6 +40,7 @@ export interface StockSucursalItem {
   bolsasEquivalentes: number;
   precioVentaBolsa: number | null;
   precioVentaKg: number | null;
+  promocionPorcentaje?: number | null;
   stockMinimoKg: number;
   activo: boolean;
   estadoStock: EstadoStock;
@@ -49,6 +50,7 @@ export interface VentaItemInput {
   idProducto: number;
   formato: FormatoVenta;
   cantidad: number;
+  subtotalManual?: number;
   terminarBolsa?: boolean;
 }
 
@@ -66,8 +68,17 @@ export interface VentaRegistrada {
     cantidad: number;
     kgDescontados: number;
     precioAplicado: number;
+    descuentoPromocion?: number;
     subtotal: number;
   }[];
+}
+
+export interface ContactoSucursal {
+  idContacto: number;
+  idSucursal: number;
+  nombre: string;
+  telefono: string;
+  detalle?: string;
 }
 
 export interface AjusteStock {

@@ -8,7 +8,7 @@ import { COLORS } from '../../src/theme/theme';
 import type { SucursalResumen } from '../../src/types/api';
 
 export default function SucursalesScreen() {
-  const { sucursales, stock, ventas, crearSucursal, editarSucursal, bajaSucursal } = useStore();
+  const { sucursales, stock, ventas, crearSucursal, editarSucursal, bajaSucursal, actualizarPrecios } = useStore();
   const { isLargeFont } = useDeviceFontScale();
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -18,6 +18,12 @@ export default function SucursalesScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
   const [selectedSucId, setSelectedSucId] = useState<number | null>(null);
+  const [confirmBajaSuc, setConfirmBajaSuc] = useState<SucursalResumen | null>(null);
+  const [priceProdId, setPriceProdId] = useState<number | null>(null);
+  const [pBolsa, setPBolsa] = useState('');
+  const [pKg, setPKg] = useState('');
+  const [pPromo, setPPromo] = useState('0');
+  const [pErr, setPErr] = useState<string | null>(null);
 
   function openNew() {
     setEditing(null);
@@ -99,10 +105,7 @@ export default function SucursalesScreen() {
                     <Button
                       mode="text"
                       textColor={COLORS.errText}
-                      onPress={() => {
-                        bajaSucursal(s.idSucursal);
-                        setSnack(`Sucursal "${s.nombre}" dada de baja junto con sus encargados.`);
-                      }}
+                      onPress={() => setConfirmBajaSuc(s)}
                     >
                       Dar de baja
                     </Button>
@@ -112,16 +115,31 @@ export default function SucursalesScreen() {
                 {selectedSucId === s.idSucursal ? (
                   <View style={styles.stockBox}>
                     <Text variant="labelLarge" style={styles.title}>
-                      Stock actual en {s.nombre}
+                      Stock y precios en {s.nombre}
                     </Text>
                     {branchStock.length === 0 ? (
                       <Text style={styles.muted}>Sin productos cargados.</Text>
                     ) : (
                       branchStock.map((p) => (
-                        <Text key={p.idProducto} variant="bodyMedium" style={styles.tabular}>
-                          • {p.nombre} ({p.pesoBolsaKg} kg): {p.cantidadDisponibleKg.toFixed(2)} kg · Bolsa $
-                          {p.precioVentaBolsa?.toLocaleString('es-AR') ?? '-'}
-                        </Text>
+                        <View key={p.idProducto} style={styles.branchProdRow}>
+                          <Text variant="bodyMedium" style={[styles.tabular, styles.flex1]}>
+                            • {p.nombre} ({p.pesoBolsaKg} kg): {p.cantidadDisponibleKg.toFixed(2)} kg · Bolsa $
+                            {p.precioVentaBolsa?.toLocaleString('es-AR') ?? '-'}
+                            {p.promocionPorcentaje ? ` (-${p.promocionPorcentaje}%)` : ''}
+                          </Text>
+                          <Button
+                            compact
+                            onPress={() => {
+                              setPriceProdId(p.idProducto);
+                              setPBolsa(p.precioVentaBolsa != null ? String(p.precioVentaBolsa) : '');
+                              setPKg(p.precioVentaKg != null ? String(p.precioVentaKg) : '');
+                              setPPromo(p.promocionPorcentaje ? String(p.promocionPorcentaje) : '0');
+                              setPErr(null);
+                            }}
+                          >
+                            Editar precio
+                          </Button>
+                        </View>
                       ))
                     )}
                   </View>
@@ -147,6 +165,65 @@ export default function SucursalesScreen() {
             </Button>
           </Dialog.Actions>
         </Dialog>
+        <Dialog visible={confirmBajaSuc != null} onDismiss={() => setConfirmBajaSuc(null)} style={styles.dialog}>
+          <Dialog.Title style={{ color: COLORS.errText }}>Confirmar baja de sucursal</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              ¿Dar de baja "{confirmBajaSuc?.nombre}"? Todos sus encargados asignados quedarán inactivos automáticamente. El historial de ventas se conserva.
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setConfirmBajaSuc(null)}>Cancelar</Button>
+            <Button
+              mode="contained"
+              buttonColor={COLORS.errText}
+              onPress={() => {
+                if (!confirmBajaSuc) return;
+                bajaSucursal(confirmBajaSuc.idSucursal);
+                setSnack(`Sucursal "${confirmBajaSuc.nombre}" dada de baja.`);
+                setConfirmBajaSuc(null);
+              }}
+            >
+              Confirmar baja
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog visible={priceProdId != null} onDismiss={() => setPriceProdId(null)} style={styles.dialog}>
+          <Dialog.Title>Editar precio y promoción</Dialog.Title>
+          <Dialog.Content style={styles.content}>
+            <TextInput label="Precio bolsa ($)" value={pBolsa} onChangeText={setPBolsa} keyboardType="decimal-pad" mode="outlined" style={styles.input} />
+            <TextInput label="Precio kg ($)" value={pKg} onChangeText={setPKg} keyboardType="decimal-pad" mode="outlined" style={styles.input} />
+            <TextInput label="Promoción (%)" value={pPromo} onChangeText={setPPromo} keyboardType="decimal-pad" mode="outlined" style={styles.input} />
+            {pErr ? <Text style={styles.errText}>{pErr}</Text> : null}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setPriceProdId(null)}>Cancelar</Button>
+            <Button
+              mode="contained"
+              onPress={() => {
+                if (selectedSucId == null || priceProdId == null) return;
+                const prod = branchStock.find((x) => x.idProducto === priceProdId);
+                try {
+                  actualizarPrecios({
+                    idSucursal: selectedSucId,
+                    idProducto: priceProdId,
+                    precioVentaBolsa: pBolsa.trim() ? Number(pBolsa.replace(',', '.')) : null,
+                    precioVentaKg: pKg.trim() ? Number(pKg.replace(',', '.')) : null,
+                    promocionPorcentaje: Number(pPromo.replace(',', '.')) || null,
+                    stockMinimoKg: prod?.stockMinimoKg ?? 10,
+                  });
+                  setSnack('Precio de sucursal actualizado.');
+                  setPriceProdId(null);
+                } catch (e) {
+                  setPErr(e instanceof Error ? e.message : 'Error al actualizar.');
+                }
+              }}
+            >
+              Guardar
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
       </Portal>
 
       <Snackbar visible={snack != null} onDismiss={() => setSnack(null)} duration={3500}>
@@ -168,7 +245,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
   content: { gap: 10 },
   actionsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  stockBox: { backgroundColor: COLORS.background, padding: 10, borderRadius: 6, gap: 4 },
+  stockBox: { backgroundColor: COLORS.background, padding: 10, borderRadius: 6, gap: 6 },
+  branchProdRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   tabular: { fontVariant: ['tabular-nums'], color: COLORS.text },
   dialog: { backgroundColor: COLORS.surface },
   input: { backgroundColor: COLORS.surface },

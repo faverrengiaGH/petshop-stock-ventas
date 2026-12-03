@@ -12,6 +12,7 @@ import type {
   AjusteStock,
   AlertaActiva,
   Anotacion,
+  ContactoSucursal,
   EstadoStock,
   GastoFijo,
   LoteItem,
@@ -38,7 +39,13 @@ interface StoreContextValue {
   ajustes: AjusteStock[];
   gastos: GastoFijo[];
   anotaciones: Anotacion[];
+  contactos: ContactoSucursal[];
   alertas: AlertaActiva[];
+  marcas: string[];
+  categorias: string[];
+
+  registrarMarca: (nombre: string) => string;
+  registrarCategoria: (nombre: string) => string;
 
   registrarVenta: (idSucursal: number, vendedorNombre: string, items: VentaItemInput[]) => VentaRegistrada;
   terminarBolsa: (idSucursal: number, idProducto: number, cantidadKg: number, motivo: string) => AjusteStock;
@@ -66,11 +73,16 @@ interface StoreContextValue {
     idProducto: number;
     precioVentaBolsa: number | null;
     precioVentaKg: number | null;
+    promocionPorcentaje?: number | null;
     stockMinimoKg: number;
   }) => void;
+  crearContacto: (idSucursal: number, nombre: string, telefono: string, detalle?: string) => void;
+  eliminarContacto: (idContacto: number) => void;
   toggleActivoProducto: (idSucursal: number, idProducto: number, activo: boolean) => void;
   obtenerUltimoPrecioCompraKg: (idSucursal: number, idProducto: number) => number | null;
   registrarGasto: (idSucursal: number, descripcion: string, monto: number, periodo: string) => void;
+  editarGasto: (idGasto: number, descripcion: string, monto: number, periodo: string) => void;
+  eliminarGasto: (idGasto: number) => void;
   crearAnotacion: (idSucursal: number, autorNombre: string, contenido: string) => void;
   editarAnotacion: (idAnotacion: number, contenido: string) => void;
   eliminarAnotacion: (idAnotacion: number) => void;
@@ -79,8 +91,8 @@ interface StoreContextValue {
   crearSucursal: (nombre: string, direccion: string) => void;
   editarSucursal: (idSucursal: number, nombre: string, direccion: string) => void;
   bajaSucursal: (idSucursal: number) => void;
-  crearEncargado: (nombre: string, email: string, idSucursal: number) => void;
-  editarEncargado: (idUsuario: number, nombre: string, email: string, idSucursal: number) => void;
+  crearEncargado: (nombre: string, email: string, password: string, idSucursal: number) => void;
+  editarEncargado: (idUsuario: number, nombre: string, email: string, idSucursal: number, password?: string) => void;
   bajaEncargado: (idUsuario: number) => void;
 }
 
@@ -99,6 +111,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ajustes, setAjustes] = useState<AjusteStock[]>([]);
   const [gastos, setGastos] = useState<GastoFijo[]>(INITIAL_GASTOS);
   const [anotaciones, setAnotaciones] = useState<Anotacion[]>(INITIAL_ANOTACIONES);
+  const [contactos, setContactos] = useState<ContactoSucursal[]>([
+    {
+      idContacto: 1,
+      idSucursal: 1,
+      nombre: 'Distribuidora Purina (Reparto)',
+      telefono: '342-555-0148',
+      detalle: 'Entregas martes y viernes',
+    },
+  ]);
+  const [marcas, setMarcas] = useState<string[]>(() =>
+    Array.from(new Set(INITIAL_STOCK.map((s) => s.marca))),
+  );
+  const [categorias, setCategorias] = useState<string[]>(() =>
+    Array.from(new Set(INITIAL_STOCK.map((s) => s.categoria))),
+  );
+
+  function registrarMarca(nombre: string): string {
+    const clean = nombre.trim();
+    if (!clean) return 'Genérica';
+    const existing = marcas.find((m) => m.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing;
+    setMarcas((prev) => [...prev, clean]);
+    return clean;
+  }
+
+  function registrarCategoria(nombre: string): string {
+    const clean = nombre.trim();
+    if (!clean) return 'Alimento';
+    const existing = categorias.find((c) => c.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing;
+    setCategorias((prev) => [...prev, clean]);
+    return clean;
+  }
 
   const alertas = useMemo<AlertaActiva[]>(() => {
     const out: AlertaActiva[] = [];
@@ -167,12 +212,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ? Number((input.cantidad * prod.pesoBolsaKg).toFixed(3))
           : Number(input.cantidad.toFixed(3));
 
-      const precioAplicado =
+      const precioBase =
         input.formato === 'BOLSA' ? prod.precioVentaBolsa : prod.precioVentaKg;
 
-      if (precioAplicado == null) {
+      if (precioBase == null) {
         throw new Error(`${prod.nombre} no tiene precio configurado para formato ${input.formato}.`);
       }
+      const promoPct = prod.promocionPorcentaje && prod.promocionPorcentaje > 0 ? prod.promocionPorcentaje : 0;
+      const precioConPromo = Math.round(precioBase * (1 - promoPct / 100) * 100) / 100;
+      const subtotalCalculado = Math.round(input.cantidad * precioConPromo * 100) / 100;
+      const subtotalFinal =
+        input.subtotalManual != null && input.subtotalManual > 0
+          ? Math.round(input.subtotalManual * 100) / 100
+          : subtotalCalculado;
+      const precioAplicado = Math.round((subtotalFinal / input.cantidad) * 100) / 100;
+      const subtotalLista = Math.round(precioBase * input.cantidad * 100) / 100;
+      const descuentoPromocion = Math.max(0, Math.round((subtotalLista - subtotalFinal) * 100) / 100);
       if (kgDescontados > prod.cantidadDisponibleKg + 1e-6) {
         throw new Error(
           `Stock insuficiente para ${prod.nombre}: disponible ${prod.cantidadDisponibleKg.toFixed(2)} kg.`,
@@ -226,7 +281,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       prod.bolsasEquivalentes = Number((prod.cantidadDisponibleKg / prod.pesoBolsaKg).toFixed(3));
       prod.estadoStock = computeEstado(prod);
 
-      const subtotal = Math.round(input.cantidad * precioAplicado * 100) / 100;
+      const subtotal = subtotalFinal;
       total += subtotal;
 
       detalleItems.push({
@@ -236,6 +291,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         cantidad: input.cantidad,
         kgDescontados,
         precioAplicado,
+        descuentoPromocion,
         subtotal,
       });
     }
@@ -393,18 +449,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     idProducto: number;
     precioVentaBolsa: number | null;
     precioVentaKg: number | null;
+    promocionPorcentaje?: number | null;
     stockMinimoKg: number;
   }) {
     const prod = stock.find((s) => s.idSucursal === params.idSucursal && s.idProducto === params.idProducto);
     if (!prod) throw new Error('Producto no encontrado.');
+    const promo = params.promocionPorcentaje && params.promocionPorcentaje > 0 ? params.promocionPorcentaje : 0;
+    if (promo >= 100 || promo < 0) {
+      throw new Error('El porcentaje de promoción debe estar entre 0% y 99%.');
+    }
+    const factor = 1 - promo / 100;
     const minCostoKg = obtenerUltimoPrecioCompraKg(params.idSucursal, params.idProducto);
     if (minCostoKg != null) {
-      if (params.precioVentaKg != null && params.precioVentaKg < minCostoKg) {
-        throw new Error(`El precio por kg no puede ser menor al último costo ($${minCostoKg}/kg).`);
+      if (params.precioVentaKg != null && params.precioVentaKg * factor < minCostoKg) {
+        throw new Error(`Con la promoción, el precio por kg queda debajo del costo ($${minCostoKg}/kg).`);
       }
-      if (params.precioVentaBolsa != null && params.precioVentaBolsa / prod.pesoBolsaKg < minCostoKg) {
+      if (params.precioVentaBolsa != null && (params.precioVentaBolsa * factor) / prod.pesoBolsaKg < minCostoKg) {
         throw new Error(
-          `El precio por bolsa equivale a menos de $${minCostoKg}/kg (costo del último lote).`,
+          `Con la promoción, el precio por bolsa queda debajo de $${minCostoKg}/kg (último lote).`,
         );
       }
     }
@@ -415,6 +477,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...s,
           precioVentaBolsa: params.precioVentaBolsa,
           precioVentaKg: params.precioVentaKg,
+          promocionPorcentaje: promo > 0 ? promo : null,
           stockMinimoKg: params.stockMinimoKg,
         };
         return { ...updated, estadoStock: computeEstado(updated) };
@@ -433,13 +496,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
 
   function registrarGasto(idSucursal: number, descripcion: string, monto: number, periodo: string) {
-    if (!descripcion.trim() || monto <= 0) {
+    if (!descripcion.trim() || !Number.isFinite(monto) || monto <= 0) {
       throw new Error('Descripción y monto mayor a cero son obligatorios.');
     }
     setGastos((prev) => [
-      { idGasto: prev.length + 1, idSucursal, descripcion: descripcion.trim(), monto, periodo },
+      { idGasto: (prev[0]?.idGasto ?? 0) + 1, idSucursal, descripcion: descripcion.trim(), monto, periodo },
       ...prev,
     ]);
+  }
+
+  function editarGasto(idGasto: number, descripcion: string, monto: number, periodo: string) {
+    if (!descripcion.trim() || !Number.isFinite(monto) || monto <= 0) {
+      throw new Error('Descripción y monto mayor a cero son obligatorios.');
+    }
+    setGastos((prev) =>
+      prev.map((g) =>
+        g.idGasto === idGasto ? { ...g, descripcion: descripcion.trim(), monto, periodo } : g,
+      ),
+    );
+  }
+
+  function eliminarGasto(idGasto: number) {
+    setGastos((prev) => prev.filter((g) => g.idGasto !== idGasto));
   }
 
   function crearAnotacion(idSucursal: number, autorNombre: string, contenido: string) {
@@ -471,6 +549,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setAnotaciones((prev) => prev.filter((a) => a.idAnotacion !== idAnotacion));
   }
 
+  function crearContacto(idSucursal: number, nombre: string, telefono: string, detalle?: string) {
+    if (!nombre.trim() || !telefono.trim()) {
+      throw new Error('Nombre y teléfono son obligatorios.');
+    }
+    setContactos((prev) => [
+      {
+        idContacto: (prev[0]?.idContacto ?? 0) + 1,
+        idSucursal,
+        nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        detalle: detalle?.trim() || undefined,
+      },
+      ...prev,
+    ]);
+  }
+
+  function eliminarContacto(idContacto: number) {
+    setContactos((prev) => prev.filter((c) => c.idContacto !== idContacto));
+  }
+
   function crearSucursal(nombre: string, direccion: string) {
     const clean = nombre.trim();
     if (!clean || !direccion.trim()) throw new Error('Nombre y dirección son obligatorios.');
@@ -499,48 +597,76 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setEncargados((prev) => prev.map((e) => (e.idSucursal === idSucursal ? { ...e, activo: false } : e)));
   }
 
-  function crearEncargado(nombre: string, email: string, idSucursal: number) {
+  function crearEncargado(nombre: string, email: string, password: string, idSucursal: number) {
     const cleanEmail = email.trim().toLowerCase();
     if (!nombre.trim() || !cleanEmail.includes('@')) {
       throw new Error('Nombre y email válido son obligatorios.');
+    }
+    if (password.length < 8) {
+      throw new Error('La contraseña debe tener al menos 8 caracteres.');
     }
     if (encargados.some((e) => e.email.toLowerCase() === cleanEmail)) {
       throw new Error('El email ya está en uso.');
     }
     const suc = sucursales.find((s) => s.idSucursal === idSucursal && s.activa);
     if (!suc) throw new Error('Debe seleccionar una sucursal activa.');
-    setEncargados((prev) => [
-      ...prev,
-      {
-        idUsuario: prev.length + 20,
-        idOrganizacion: 1,
-        idSucursal,
-        sucursalNombre: suc.nombre,
-        nombre: nombre.trim(),
-        email: cleanEmail,
-        rol: 'ENCARGADO',
-        activo: true,
-      },
-    ]);
+    const nuevo: Usuario = {
+      idUsuario: prevMaxId(encargados) + 1,
+      idOrganizacion: 1,
+      idSucursal,
+      sucursalNombre: suc.nombre,
+      nombre: nombre.trim(),
+      email: cleanEmail,
+      rol: 'ENCARGADO',
+      activo: true,
+    };
+    MOCK_USERS[cleanEmail] = { password, usuario: nuevo };
+    setEncargados((prev) => [...prev, nuevo]);
   }
 
-  function editarEncargado(idUsuario: number, nombre: string, email: string, idSucursal: number) {
+  function prevMaxId(list: Usuario[]) {
+    return list.reduce((acc, u) => Math.max(acc, u.idUsuario), 20);
+  }
+
+  function editarEncargado(
+    idUsuario: number,
+    nombre: string,
+    email: string,
+    idSucursal: number,
+    password?: string,
+  ) {
     const cleanEmail = email.trim().toLowerCase();
     if (!nombre.trim() || !cleanEmail.includes('@')) {
       throw new Error('Nombre y email válido son obligatorios.');
+    }
+    if (password && password.length < 8) {
+      throw new Error('La nueva contraseña debe tener al menos 8 caracteres.');
     }
     if (encargados.some((e) => e.idUsuario !== idUsuario && e.email.toLowerCase() === cleanEmail)) {
       throw new Error('El email ya está en uso.');
     }
     const suc = sucursales.find((s) => s.idSucursal === idSucursal && s.activa);
     if (!suc) throw new Error('Debe seleccionar una sucursal activa.');
-    setEncargados((prev) =>
-      prev.map((e) =>
-        e.idUsuario === idUsuario
-          ? { ...e, nombre: nombre.trim(), email: cleanEmail, idSucursal, sucursalNombre: suc.nombre }
-          : e,
-      ),
-    );
+    const old = encargados.find((e) => e.idUsuario === idUsuario);
+    const updatedUser: Usuario = {
+      idUsuario,
+      idOrganizacion: 1,
+      idSucursal,
+      sucursalNombre: suc.nombre,
+      nombre: nombre.trim(),
+      email: cleanEmail,
+      rol: 'ENCARGADO',
+      activo: old?.activo ?? true,
+    };
+    const prevCreds = old ? MOCK_USERS[old.email.toLowerCase()] : undefined;
+    if (old && old.email.toLowerCase() !== cleanEmail) {
+      delete MOCK_USERS[old.email.toLowerCase()];
+    }
+    MOCK_USERS[cleanEmail] = {
+      password: password && password.length >= 8 ? password : prevCreds?.password ?? 'password123',
+      usuario: updatedUser,
+    };
+    setEncargados((prev) => prev.map((e) => (e.idUsuario === idUsuario ? updatedUser : e)));
   }
 
   function bajaEncargado(idUsuario: number) {
@@ -558,7 +684,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ajustes,
         gastos,
         anotaciones,
+        contactos,
         alertas,
+        marcas,
+        categorias,
+        registrarMarca,
+        registrarCategoria,
         registrarVenta,
         terminarBolsa,
         obtenerRemanenteBolsa,
@@ -568,9 +699,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         toggleActivoProducto,
         obtenerUltimoPrecioCompraKg,
         registrarGasto,
+        editarGasto,
+        eliminarGasto,
         crearAnotacion,
         editarAnotacion,
         eliminarAnotacion,
+        crearContacto,
+        eliminarContacto,
         crearSucursal,
         editarSucursal,
         bajaSucursal,
