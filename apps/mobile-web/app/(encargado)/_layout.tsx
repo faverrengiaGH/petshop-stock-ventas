@@ -12,18 +12,17 @@ export default function EncargadoStackLayout() {
     return <Redirect href="/(admin)/resumen" />;
   }
 
-  const sucursal = usuario.sucursalNombre ?? 'Sucursal';
-
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: COLORS.surface },
-        headerTintColor: COLORS.text,
+        headerStyle: { backgroundColor: COLORS.primary },
+        headerTintColor: COLORS.surface,
+        headerTitleStyle: { fontFamily: 'SourceSans3_700Bold' },
         headerShadowVisible: false,
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="ventas" options={{ title: `${sucursal} · Ventas` }} />
+      <Stack.Screen name="ventas" options={{ title: 'Ventas' }} />
       <Stack.Screen name="producto/[id]" options={{ title: 'Detalle de Producto' }} />
       <Stack.Screen name="ingresar-lote" options={{ title: 'Ingresar Mercadería' }} />
       <Stack.Screen name="valorizacion" options={{ title: 'Valorización FIFO' }} />

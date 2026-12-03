@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, Text } from 'react-native-paper';
+import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { COLORS } from '../../src/theme/theme';
@@ -26,10 +27,11 @@ export default function ValorizacionFifoScreen() {
   }, [stock, lotes, idSucursal]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
+    <ScreenBackground>
+      <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.backWrap}>
-        <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn}>
-          Volver a Stock
+        <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn} style={styles.backBtn}>
+          Volver
         </Button>
       </View>
 
@@ -53,7 +55,8 @@ export default function ValorizacionFifoScreen() {
           </Card.Content>
         </Card>
       ))}
-    </ScrollView>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 
@@ -61,6 +64,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
   backWrap: { alignSelf: 'flex-start' },
+  backBtn: { backgroundColor: COLORS.surface },
   btn: { minHeight: 48 },
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
   content: { gap: 8 },

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
@@ -27,6 +27,8 @@ interface CartLine {
   cantidad: number;
   kgDescontados: number;
   subtotal: number;
+  subtotalManual?: number;
+  descuentoEst: number;
   terminarBolsa: boolean;
 }
 
@@ -42,6 +44,7 @@ export default function VenderScreen() {
   const [kgStr, setKgStr] = useState('0');
   const [gramosStr, setGramosStr] = useState('0');
   const [bolsasStr, setBolsasStr] = useState('1');
+  const [precioEditStr, setPrecioEditStr] = useState('');
   const [terminarBolsaToggle, setTerminarBolsaToggle] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [snackMsg, setSnackMsg] = useState<string | null>(null);
@@ -82,29 +85,52 @@ export default function VenderScreen() {
     setGramosStr(String(grams));
   }
 
-  function computeCurrentInput(): { cantidad: number; kgDescontados: number; subtotal: number } | null {
+  function computeCurrentInput(): {
+    cantidad: number;
+    kgDescontados: number;
+    subtotalLista: number;
+    subtotalCalculado: number;
+  } | null {
     if (!selectedProd) return null;
+    const promo = selectedProd.promocionPorcentaje && selectedProd.promocionPorcentaje > 0 ? selectedProd.promocionPorcentaje : 0;
+    const factor = 1 - promo / 100;
     if (formato === 'BOLSA') {
       const bolsas = parseInt(bolsasStr, 10);
       if (!Number.isFinite(bolsas) || bolsas <= 0 || selectedProd.precioVentaBolsa == null) return null;
+      const subtotalLista = Math.round(bolsas * selectedProd.precioVentaBolsa * 100) / 100;
+      const unitPromo = Math.round(selectedProd.precioVentaBolsa * factor * 100) / 100;
       return {
         cantidad: bolsas,
         kgDescontados: Number((bolsas * selectedProd.pesoBolsaKg).toFixed(3)),
-        subtotal: Math.round(bolsas * selectedProd.precioVentaBolsa * 100) / 100,
+        subtotalLista,
+        subtotalCalculado: Math.round(bolsas * unitPromo * 100) / 100,
       };
     }
     const kg = Math.max(0, Number(kgStr.replace(',', '.')) || 0);
     const gr = Math.max(0, Number(gramosStr.replace(',', '.')) || 0);
     const totalKg = Number((kg + gr / 1000).toFixed(3));
     if (totalKg <= 0 || selectedProd.precioVentaKg == null) return null;
+    const subtotalLista = Math.round(totalKg * selectedProd.precioVentaKg * 100) / 100;
+    const unitPromo = Math.round(selectedProd.precioVentaKg * factor * 100) / 100;
     return {
       cantidad: totalKg,
       kgDescontados: totalKg,
-      subtotal: Math.round(totalKg * selectedProd.precioVentaKg * 100) / 100,
+      subtotalLista,
+      subtotalCalculado: Math.round(totalKg * unitPromo * 100) / 100,
     };
   }
 
   const preview = computeCurrentInput();
+
+  useEffect(() => {
+    setPrecioEditStr(preview ? String(preview.subtotalCalculado) : '');
+  }, [preview?.subtotalCalculado]);
+
+  const precioEditNum = Number(precioEditStr.replace(',', '.'));
+  const subtotalFinal =
+    preview && Number.isFinite(precioEditNum) && precioEditNum > 0
+      ? Math.round(precioEditNum * 100) / 100
+      : preview?.subtotalCalculado ?? 0;
 
   function addToCart() {
     if (!selectedProd || !preview) {
@@ -122,6 +148,7 @@ export default function VenderScreen() {
       return;
     }
 
+    const descuentoEst = Math.max(0, Math.round((preview.subtotalLista - subtotalFinal) * 100) / 100);
     setCart((prev) => [
       ...prev,
       {
@@ -129,7 +156,9 @@ export default function VenderScreen() {
         formato,
         cantidad: preview.cantidad,
         kgDescontados: preview.kgDescontados,
-        subtotal: preview.subtotal,
+        subtotal: subtotalFinal,
+        subtotalManual: subtotalFinal !== preview.subtotalCalculado ? subtotalFinal : undefined,
+        descuentoEst,
         terminarBolsa: terminarBolsaToggle,
       },
     ]);
@@ -156,6 +185,7 @@ export default function VenderScreen() {
       idProducto: c.producto.idProducto,
       formato: c.formato,
       cantidad: c.cantidad,
+      subtotalManual: c.subtotalManual,
       terminarBolsa: c.terminarBolsa,
     }));
     try {
@@ -225,7 +255,11 @@ export default function VenderScreen() {
               {formatButtons.length > 1 ? (
                 <SegmentedButtons
                   value={formato}
-                  onValueChange={(v) => setFormato(v as FormatoVenta)}
+                  onValueChange={(v) => {
+                    const next = v as FormatoVenta;
+                    setFormato(next);
+                    if (next === 'BOLSA') setTerminarBolsaToggle(false);
+                  }}
                   buttons={formatButtons}
                 />
               ) : (
@@ -284,25 +318,38 @@ export default function VenderScreen() {
                 />
               )}
 
-              <View style={[styles.toggleBox, terminarBolsaToggle && styles.toggleBoxActive]}>
-                <View style={styles.flex1}>
-                  <Text variant="bodyLarge" style={styles.prodTitle}>
-                    Terminar bolsa
-                  </Text>
-                  <Text variant="bodySmall" style={styles.muted}>
-                    Cierra la bolsa abierta como merma
-                  </Text>
+              {formato === 'KG' && selectedProd.precioVentaKg != null ? (
+                <View style={[styles.toggleBox, terminarBolsaToggle && styles.toggleBoxActive]}>
+                  <View style={styles.flex1}>
+                    <Text variant="bodyLarge" style={styles.prodTitle}>
+                      Terminar bolsa
+                    </Text>
+                    <Text variant="bodySmall" style={styles.muted}>
+                      Cierra la bolsa abierta como merma
+                    </Text>
+                  </View>
+                  <Switch
+                    value={terminarBolsaToggle}
+                    onValueChange={setTerminarBolsaToggle}
+                    color={COLORS.warnText}
+                  />
                 </View>
-                <Switch
-                  value={terminarBolsaToggle}
-                  onValueChange={setTerminarBolsaToggle}
-                  color={COLORS.warnText}
-                />
-              </View>
+              ) : null}
 
-              <Text variant="titleMedium" style={styles.tabular}>
-                Subtotal: ${preview ? preview.subtotal.toLocaleString('es-AR') : '0'} (
-                {preview ? preview.kgDescontados : 0} kg)
+              <TextInput
+                label="Total a cobrar ($ — editable para redondeo)"
+                value={precioEditStr}
+                onChangeText={setPrecioEditStr}
+                keyboardType="decimal-pad"
+                mode="outlined"
+                style={styles.input}
+              />
+
+              <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+                {preview ? `${preview.kgDescontados} kg` : '0 kg'}
+                {preview && preview.subtotalLista > subtotalFinal
+                  ? ` · Descuento/Redondeo: $${Math.round(preview.subtotalLista - subtotalFinal).toLocaleString('es-AR')}`
+                  : ''}
               </Text>
 
               <Button
@@ -371,9 +418,14 @@ export default function VenderScreen() {
             <Card.Content style={styles.cardContent}>
               <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
                 <View style={styles.flex1}>
-                  <Text variant="titleMedium" style={styles.prodTitle}>
-                    {prod.nombre} · {prod.pesoBolsaKg} kg
-                  </Text>
+                    <Text variant="titleMedium" style={styles.prodTitle}>
+                      {prod.nombre} · {prod.pesoBolsaKg} kg
+                    </Text>
+                    {prod.promocionPorcentaje ? (
+                      <Text variant="labelMedium" style={styles.promoBadge}>
+                        En promoción (-{prod.promocionPorcentaje}%)
+                      </Text>
+                    ) : null}
                   <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
                     Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg ·{' '}
                     {prod.precioVentaKg != null
@@ -407,7 +459,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
   searchbar: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderSubtle },
-  historyBtn: { alignSelf: 'flex-start' },
+  historyBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
   minBtn: { minHeight: 48 },
   primaryBtn: { minHeight: 50 },
   confirmBtn: { minHeight: 56 },
@@ -420,6 +472,16 @@ const styles = StyleSheet.create({
   stackCol: { flexDirection: 'column', alignItems: 'stretch' },
   flex1: { flex: 1 },
   prodTitle: { color: COLORS.text, fontWeight: '700' },
+  promoBadge: {
+    color: COLORS.primary,
+    backgroundColor: COLORS.accent,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginTop: 2,
+    fontWeight: '700',
+  },
   muted: { color: COLORS.mutedText },
   tabular: { fontVariant: ['tabular-nums'] },
   onlyFormatText: { color: COLORS.primary, fontWeight: '700' },
@@ -447,5 +509,5 @@ const styles = StyleSheet.create({
   cartItem: { gap: 6 },
   divider: { backgroundColor: COLORS.borderSubtle },
   totalText: { color: COLORS.primary, fontWeight: '700' },
-  sectionTitle: { color: COLORS.mutedText, fontWeight: '700', marginTop: 4 },
+  sectionTitle: { color: COLORS.surface, fontWeight: '700', marginTop: 4 },
 });

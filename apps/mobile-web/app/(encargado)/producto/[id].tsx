@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Chip, Button, Card, Snackbar, Text, TextInput } from 'react-native-paper';
+import { ScreenBackground } from '../../../src/components/ScreenBackground';
 import { StatusBadge } from '../../../src/components/StatusBadge';
 import { TerminarBolsaDialog } from '../../../src/components/TerminarBolsaDialog';
 import { useAuth } from '../../../src/context/AuthContext';
@@ -25,6 +26,7 @@ export default function ProductoDetalleScreen() {
 
   const [precioBolsa, setPrecioBolsa] = useState('');
   const [precioKg, setPrecioKg] = useState('');
+  const [promoPct, setPromoPct] = useState('0');
   const [stockMin, setStockMin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
@@ -34,9 +36,10 @@ export default function ProductoDetalleScreen() {
     if (prod) {
       setPrecioBolsa(prod.precioVentaBolsa != null ? String(prod.precioVentaBolsa) : '');
       setPrecioKg(prod.precioVentaKg != null ? String(prod.precioVentaKg) : '');
+      setPromoPct(prod.promocionPorcentaje ? String(prod.promocionPorcentaje) : '0');
       setStockMin(String(prod.stockMinimoKg));
     }
-  }, [prod?.idProducto, prod?.precioVentaBolsa, prod?.precioVentaKg, prod?.stockMinimoKg]);
+  }, [prod?.idProducto, prod?.precioVentaBolsa, prod?.precioVentaKg, prod?.promocionPorcentaje, prod?.stockMinimoKg]);
 
   if (!prod) {
     return (
@@ -53,10 +56,13 @@ export default function ProductoDetalleScreen() {
 
   const pKgNum = precioKg.trim() ? Number(precioKg.replace(',', '.')) : null;
   const pBolsaNum = precioBolsa.trim() ? Number(precioBolsa.replace(',', '.')) : null;
-  const equivKg = pKgNum ?? (pBolsaNum != null ? pBolsaNum / prod.pesoBolsaKg : null);
+  const promoNum = Math.max(0, Number(promoPct.replace(',', '.')) || 0);
+  const factor = 1 - promoNum / 100;
+  const equivKg = (pKgNum ?? (pBolsaNum != null ? pBolsaNum / prod.pesoBolsaKg : null));
+  const equivKgPromo = equivKg != null ? equivKg * factor : null;
   const margenPreview =
-    ultimoCostoKg && equivKg && ultimoCostoKg > 0
-      ? (((equivKg - ultimoCostoKg) / ultimoCostoKg) * 100).toFixed(1)
+    ultimoCostoKg && equivKgPromo && ultimoCostoKg > 0
+      ? (((equivKgPromo - ultimoCostoKg) / ultimoCostoKg) * 100).toFixed(1)
       : null;
 
   function handleSave() {
@@ -75,9 +81,10 @@ export default function ProductoDetalleScreen() {
         idProducto,
         precioVentaBolsa: pBolsaNum,
         precioVentaKg: pKgNum,
+        promocionPorcentaje: promoNum > 0 ? promoNum : null,
         stockMinimoKg: Number(stockMin.replace(',', '.')) || 0,
       });
-      setSnack('Precios y umbral actualizados para esta sucursal.');
+      setSnack('Precios y promoción actualizados.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo actualizar.');
     }
@@ -90,7 +97,7 @@ export default function ProductoDetalleScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <ScreenBackground>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Button
           mode="outlined"
@@ -147,6 +154,25 @@ export default function ProductoDetalleScreen() {
               mode="outlined"
               style={styles.input}
             />
+            <TextInput
+              label="Promoción (% descuento)"
+              value={promoPct}
+              onChangeText={setPromoPct}
+              keyboardType="decimal-pad"
+              mode="outlined"
+              style={styles.input}
+            />
+            <View style={styles.promoChips}>
+              {[0, 5, 10, 15, 20].map((pct) => (
+                <Chip
+                  key={pct}
+                  selected={promoNum === pct}
+                  onPress={() => setPromoPct(String(pct))}
+                >
+                  {pct === 0 ? 'Sin promo' : `-${pct}%`}
+                </Chip>
+              ))}
+            </View>
 
             {margenPreview != null ? (
               <Text variant="bodyMedium" style={[styles.marginText, styles.tabular]}>
@@ -198,14 +224,14 @@ export default function ProductoDetalleScreen() {
       <Snackbar visible={snack != null} onDismiss={() => setSnack(null)} duration={3500}>
         {snack ?? ''}
       </Snackbar>
-    </View>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start' },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
   btn: { minHeight: 48 },
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
   content: { gap: 10 },
@@ -213,6 +239,7 @@ const styles = StyleSheet.create({
   muted: { color: COLORS.mutedText },
   tabular: { fontVariant: ['tabular-nums'] },
   input: { backgroundColor: COLORS.surface },
+  promoChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   marginText: { color: COLORS.okText, fontWeight: '700' },
   errText: { color: COLORS.errText, fontWeight: '600' },
   dangerBtn: { borderColor: COLORS.errText },

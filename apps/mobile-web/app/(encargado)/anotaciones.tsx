@@ -1,21 +1,41 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Button, Card, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
+import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { COLORS } from '../../src/theme/theme';
 
 export default function AnotacionesScreen() {
   const { usuario } = useAuth();
-  const { anotaciones, crearAnotacion, eliminarAnotacion } = useStore();
+  const {
+    anotaciones,
+    contactos,
+    crearAnotacion,
+    editarAnotacion,
+    eliminarAnotacion,
+    crearContacto,
+    eliminarContacto,
+  } = useStore();
   const idSucursal = usuario?.idSucursal ?? 1;
 
+  const [tab, setTab] = useState<'NOTAS' | 'CONTACTOS'>('NOTAS');
+
+  // Notas
   const [contenido, setContenido] = useState('');
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState('');
+
+  // Contactos
+  const [cNombre, setCNombre] = useState('');
+  const [cTelefono, setCTelefono] = useState('');
+  const [cDetalle, setCDetalle] = useState('');
+
   const [error, setError] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
 
-  const lista = useMemo(
+  const listaNotas = useMemo(
     () =>
       anotaciones
         .filter((a) => a.idSucursal === idSucursal)
@@ -23,75 +43,235 @@ export default function AnotacionesScreen() {
     [anotaciones, idSucursal],
   );
 
-  function handleAdd() {
+  const listaContactos = useMemo(
+    () => contactos.filter((c) => c.idSucursal === idSucursal),
+    [contactos, idSucursal],
+  );
+
+  function handleAddNote() {
     setError(null);
     try {
       crearAnotacion(idSucursal, usuario?.nombre ?? 'Encargado', contenido);
       setContenido('');
-      setSnack('Anotación guardada.');
+      setSnack('Nota guardada.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.');
     }
   }
 
+  function handleSaveEdit(id: number) {
+    setError(null);
+    try {
+      editarAnotacion(id, editingText);
+      setEditingId(null);
+      setEditingText('');
+      setSnack('Nota actualizada.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo actualizar.');
+    }
+  }
+
+  function handleAddContact() {
+    setError(null);
+    try {
+      crearContacto(idSucursal, cNombre, cTelefono, cDetalle);
+      setCNombre('');
+      setCTelefono('');
+      setCDetalle('');
+      setSnack('Contacto guardado.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar el contacto.');
+    }
+  }
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn} style={styles.backBtn}>
-        Volver
-      </Button>
+    <ScreenBackground>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <Button
+          mode="outlined"
+          icon="arrow-left"
+          onPress={() => router.back()}
+          contentStyle={styles.btn}
+          style={styles.backBtn}
+        >
+          Volver
+        </Button>
 
-      <Card mode="outlined" style={styles.card}>
-        <Card.Content style={styles.content}>
-          <Text variant="titleMedium" style={styles.title}>Nueva nota</Text>
-          <TextInput
-            label="Escribir nota..."
-            value={contenido}
-            onChangeText={setContenido}
-            multiline
-            numberOfLines={3}
-            mode="outlined"
-            style={styles.input}
-          />
-          {error ? <Text style={styles.errText}>{error}</Text> : null}
-          <Button mode="contained" onPress={handleAdd} contentStyle={styles.btn}>
-            Guardar
-          </Button>
-        </Card.Content>
-      </Card>
+        <SegmentedButtons
+          value={tab}
+          onValueChange={(v) => {
+            setError(null);
+            setTab(v as 'NOTAS' | 'CONTACTOS');
+          }}
+          buttons={[
+            { value: 'NOTAS', label: 'Notas' },
+            { value: 'CONTACTOS', label: 'Contactos' },
+          ]}
+        />
 
-      {lista.map((a) => (
-        <Card key={a.idAnotacion} mode="outlined" style={styles.card}>
-          <Card.Content style={styles.content}>
-            <Text variant="bodyLarge" style={styles.title}>{a.contenido}</Text>
-            <View style={styles.rowBetween}>
-              <Text variant="bodySmall" style={styles.muted}>
-                {new Date(a.fechaCreacion).toLocaleString('es-AR')} · {a.autorNombre}
-              </Text>
-              <Button compact textColor={COLORS.errText} onPress={() => eliminarAnotacion(a.idAnotacion)}>
-                Eliminar
-              </Button>
-            </View>
-          </Card.Content>
-        </Card>
-      ))}
+        {tab === 'NOTAS' ? (
+          <>
+            <Card mode="outlined" style={styles.card}>
+              <Card.Content style={styles.content}>
+                <Text variant="titleMedium" style={styles.title}>
+                  Nueva nota
+                </Text>
+                <TextInput
+                  label="Escribir nota..."
+                  value={contenido}
+                  onChangeText={setContenido}
+                  multiline
+                  numberOfLines={3}
+                  mode="outlined"
+                  style={styles.input}
+                />
+                {error ? <Text style={styles.errText}>{error}</Text> : null}
+                <Button mode="contained" onPress={handleAddNote} contentStyle={styles.btn}>
+                  Guardar
+                </Button>
+              </Card.Content>
+            </Card>
+
+            {listaNotas.map((a) => (
+              <Card key={a.idAnotacion} mode="outlined" style={styles.card}>
+                <Card.Content style={styles.content}>
+                  {editingId === a.idAnotacion ? (
+                    <>
+                      <TextInput
+                        value={editingText}
+                        onChangeText={setEditingText}
+                        multiline
+                        mode="outlined"
+                        style={styles.input}
+                      />
+                      <View style={styles.rowBetween}>
+                        <Button compact onPress={() => setEditingId(null)}>
+                          Cancelar
+                        </Button>
+                        <Button mode="contained" compact onPress={() => handleSaveEdit(a.idAnotacion)}>
+                          Guardar
+                        </Button>
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <Text variant="bodyLarge" style={styles.title}>
+                        {a.contenido}
+                      </Text>
+                      <View style={styles.rowBetween}>
+                        <Text variant="bodySmall" style={styles.muted}>
+                          {new Date(a.fechaCreacion).toLocaleString('es-AR')} · {a.autorNombre}
+                        </Text>
+                        <View style={styles.rowActions}>
+                          <Button
+                            compact
+                            onPress={() => {
+                              setEditingId(a.idAnotacion);
+                              setEditingText(a.contenido);
+                            }}
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            compact
+                            textColor={COLORS.errText}
+                            onPress={() => eliminarAnotacion(a.idAnotacion)}
+                          >
+                            Eliminar
+                          </Button>
+                        </View>
+                      </View>
+                    </>
+                  )}
+                </Card.Content>
+              </Card>
+            ))}
+          </>
+        ) : (
+          <>
+            <Card mode="outlined" style={styles.card}>
+              <Card.Content style={styles.content}>
+                <Text variant="titleMedium" style={styles.title}>
+                  Nuevo contacto
+                </Text>
+                <TextInput
+                  label="Nombre / Empresa *"
+                  value={cNombre}
+                  onChangeText={setCNombre}
+                  mode="outlined"
+                  style={styles.input}
+                />
+                <TextInput
+                  label="Teléfono *"
+                  value={cTelefono}
+                  onChangeText={setCTelefono}
+                  keyboardType="phone-pad"
+                  mode="outlined"
+                  style={styles.input}
+                />
+                <TextInput
+                  label="Detalle (opcional)"
+                  value={cDetalle}
+                  onChangeText={setCDetalle}
+                  mode="outlined"
+                  style={styles.input}
+                />
+                {error ? <Text style={styles.errText}>{error}</Text> : null}
+                <Button mode="contained" onPress={handleAddContact} contentStyle={styles.btn}>
+                  Guardar contacto
+                </Button>
+              </Card.Content>
+            </Card>
+
+            {listaContactos.map((c) => (
+              <Card key={c.idContacto} mode="outlined" style={styles.card}>
+                <Card.Content style={styles.content}>
+                  <Text variant="titleMedium" style={styles.title}>
+                    {c.nombre}
+                  </Text>
+                  <Text variant="bodyLarge" style={styles.phoneText}>
+                    {c.telefono}
+                  </Text>
+                  {c.detalle ? (
+                    <Text variant="bodySmall" style={styles.muted}>
+                      {c.detalle}
+                    </Text>
+                  ) : null}
+                  <View style={styles.rowEnd}>
+                    <Button
+                      compact
+                      textColor={COLORS.errText}
+                      onPress={() => eliminarContacto(c.idContacto)}
+                    >
+                      Eliminar
+                    </Button>
+                  </View>
+                </Card.Content>
+              </Card>
+            ))}
+          </>
+        )}
+      </ScrollView>
 
       <Snackbar visible={snack != null} onDismiss={() => setSnack(null)} duration={3000}>
         {snack ?? ''}
       </Snackbar>
-    </ScrollView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start' },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
   btn: { minHeight: 48 },
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
   content: { gap: 8 },
   title: { color: COLORS.text, fontWeight: '600' },
+  phoneText: { color: COLORS.primary, fontWeight: '700', fontVariant: ['tabular-nums'] },
   muted: { color: COLORS.mutedText },
   input: { backgroundColor: COLORS.surface },
   errText: { color: COLORS.errText, fontWeight: '600' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  rowActions: { flexDirection: 'row', gap: 4 },
+  rowEnd: { alignItems: 'flex-end' },
 });

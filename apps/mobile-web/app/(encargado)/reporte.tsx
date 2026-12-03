@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, Text, TextInput } from 'react-native-paper';
+import { Button, Card, Divider, Text } from 'react-native-paper';
+import { PeriodoPicker } from '../../src/components/PeriodoPicker';
+import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { COLORS } from '../../src/theme/theme';
@@ -25,31 +27,51 @@ export default function ReporteMensualScreen() {
     const gananciaBruta = totalVentas - costoFifo;
     const rentabilidadNeta = gananciaBruta - mermasMes - gastosMes;
 
-    const porProd = new Map<string, { nombre: string; kg: number; monto: number }>();
+    const porProd = new Map<string, { nombre: string; kg: number; monto: number; descuento: number }>();
+    let totalDescuentosPromo = 0;
     for (const v of vMes) {
       for (const it of v.items) {
-        const cur = porProd.get(it.productoNombre) ?? { nombre: it.productoNombre, kg: 0, monto: 0 };
+        const desc = it.descuentoPromocion ?? 0;
+        totalDescuentosPromo += desc;
+        const cur = porProd.get(it.productoNombre) ?? {
+          nombre: it.productoNombre,
+          kg: 0,
+          monto: 0,
+          descuento: 0,
+        };
         cur.kg += it.kgDescontados;
         cur.monto += it.subtotal;
+        cur.descuento += desc;
         porProd.set(it.productoNombre, cur);
       }
     }
     const top = Array.from(porProd.values()).sort((a, b) => b.monto - a.monto).slice(0, 5);
-    return { count: vMes.length, totalVentas, gananciaBruta, mermasMes, gastosMes, rentabilidadNeta, top };
+    return {
+      count: vMes.length,
+      totalVentas,
+      totalDescuentosPromo,
+      gananciaBruta,
+      mermasMes,
+      gastosMes,
+      rentabilidadNeta,
+      top,
+    };
   }, [ventas, ajustes, gastos, idSucursal, periodo]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
+    <ScreenBackground>
+      <ScrollView contentContainerStyle={styles.scroll}>
       <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn} style={styles.backBtn}>
         Volver
       </Button>
 
-      <TextInput label="Período (AAAA-MM)" value={periodo} onChangeText={setPeriodo} mode="outlined" style={styles.input} />
+      <PeriodoPicker value={periodo} onChange={setPeriodo} />
 
       <Card mode="outlined" style={styles.card}>
         <Card.Content style={styles.content}>
           <Text variant="titleMedium" style={styles.title}>Resumen {periodo}</Text>
           <Text variant="bodyLarge" style={styles.tabular}>Ventas ({stats.count}): ${stats.totalVentas.toLocaleString('es-AR')}</Text>
+          <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>Descontado por promociones: ${stats.totalDescuentosPromo.toLocaleString('es-AR')}</Text>
           <Text variant="bodyLarge" style={styles.tabular}>Ganancia bruta FIFO: ${stats.gananciaBruta.toLocaleString('es-AR')}</Text>
           <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>Mermas por cierre: -${stats.mermasMes.toLocaleString('es-AR')}</Text>
           <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>Gastos fijos: -${stats.gastosMes.toLocaleString('es-AR')}</Text>
@@ -71,19 +93,21 @@ export default function ReporteMensualScreen() {
             stats.top.map((t) => (
               <Text key={t.nombre} variant="bodyMedium" style={styles.tabular}>
                 • {t.nombre}: {t.kg.toFixed(2)} kg · ${t.monto.toLocaleString('es-AR')}
+                {t.descuento > 0 ? ` (Desc. promo: $${t.descuento.toLocaleString('es-AR')})` : ''}
               </Text>
             ))
           )}
         </Card.Content>
       </Card>
-    </ScrollView>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start' },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
   btn: { minHeight: 48 },
   input: { backgroundColor: COLORS.surface },
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },

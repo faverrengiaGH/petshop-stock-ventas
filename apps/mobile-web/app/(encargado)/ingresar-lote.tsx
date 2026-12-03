@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Checkbox, Chip, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Card, Checkbox, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
+import { NuevoProductoDialog } from '../../src/components/NuevoProductoDialog';
+import { ScreenBackground } from '../../src/components/ScreenBackground';
+import { SearchablePicker } from '../../src/components/SearchablePicker';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { COLORS } from '../../src/theme/theme';
@@ -16,6 +19,16 @@ export default function IngresarLoteScreen() {
     [stock, idSucursal],
   );
 
+  const productOptions = useMemo(
+    () =>
+      productosSucursal.map((p) => ({
+        value: String(p.idProducto),
+        label: `${p.nombre} (${p.pesoBolsaKg} kg)`,
+        subtitle: `${p.marca} · Stock actual: ${p.cantidadDisponibleKg.toFixed(2)} kg`,
+      })),
+    [productosSucursal],
+  );
+
   const [idProducto, setIdProducto] = useState<number>(productosSucursal[0]?.idProducto ?? 1);
   const [unidad, setUnidad] = useState<'BOLSA' | 'KG'>('BOLSA');
   const [cantidad, setCantidad] = useState('');
@@ -23,6 +36,7 @@ export default function IngresarLoteScreen() {
   const [esInicial, setEsInicial] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
+  const [nuevoProdOpen, setNuevoProdOpen] = useState(false);
 
   const prod = productosSucursal.find((p) => p.idProducto === idProducto);
   const cantNum = Number(cantidad.replace(',', '.')) || 0;
@@ -59,7 +73,7 @@ export default function IngresarLoteScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <ScreenBackground>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Button
           mode="outlined"
@@ -73,29 +87,37 @@ export default function IngresarLoteScreen() {
 
         <Card mode="outlined" style={styles.card}>
           <Card.Content style={styles.content}>
-            <Text variant="titleMedium" style={styles.title}>
-              Producto
-            </Text>
-            <View style={styles.chipsRow}>
-              {productosSucursal.map((p) => (
-                <Chip
-                  key={p.idProducto}
-                  selected={p.idProducto === idProducto}
-                  onPress={() => setIdProducto(p.idProducto)}
-                  style={styles.chip}
-                >
-                  {p.nombre} ({p.pesoBolsaKg}kg)
-                </Chip>
-              ))}
-            </View>
-
-            <Checkbox.Item
-              label="Stock inicial"
-              status={esInicial ? 'checked' : 'unchecked'}
-              onPress={() => setEsInicial((v) => !v)}
-              position="leading"
-              style={styles.checkbox}
+            <SearchablePicker
+              label="Producto"
+              value={String(idProducto)}
+              options={productOptions}
+              onSelect={(val) => setIdProducto(Number(val))}
             />
+            <Button
+              mode="outlined"
+              icon="plus"
+              onPress={() => setNuevoProdOpen(true)}
+              contentStyle={styles.btn}
+            >
+              Nuevo producto
+            </Button>
+
+            <Pressable
+              onPress={() => setEsInicial((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: esInicial }}
+              style={[styles.checkRow, esInicial && styles.checkRowActive]}
+            >
+              <Checkbox status={esInicial ? 'checked' : 'unchecked'} onPress={() => setEsInicial((v) => !v)} />
+              <View style={styles.flex1}>
+                <Text variant="bodyLarge" style={styles.title}>
+                  Stock inicial (arranque de mes)
+                </Text>
+                <Text variant="bodySmall" style={styles.muted}>
+                  Marcá esta opción solo si cargás mercadería que ya tenías antes de usar la app.
+                </Text>
+              </View>
+            </Pressable>
 
             <SegmentedButtons
               value={unidad}
@@ -137,24 +159,47 @@ export default function IngresarLoteScreen() {
         </Card>
       </ScrollView>
 
+      <NuevoProductoDialog
+        visible={nuevoProdOpen}
+        idSucursal={idSucursal}
+        onDismiss={() => setNuevoProdOpen(false)}
+        onCreated={(created) => {
+          setIdProducto(created.idProducto);
+          setSnack(`Producto "${created.nombre}" creado y seleccionado.`);
+        }}
+      />
+
       <Snackbar visible={snack != null} onDismiss={() => setSnack(null)} duration={3500}>
         {snack ?? ''}
       </Snackbar>
-    </View>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start' },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
   btn: { minHeight: 50 },
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
   content: { gap: 12 },
+  flex1: { flex: 1 },
   title: { color: COLORS.text, fontWeight: '700' },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: COLORS.background },
-  checkbox: { paddingHorizontal: 0 },
+  muted: { color: COLORS.mutedText },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    backgroundColor: COLORS.background,
+    minHeight: 56,
+  },
+  checkRowActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
+  },
   input: { backgroundColor: COLORS.surface },
   summary: { color: COLORS.primary, fontWeight: '700' },
   tabular: { fontVariant: ['tabular-nums'] },

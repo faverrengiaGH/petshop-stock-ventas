@@ -16,14 +16,19 @@ export default function EncargadosScreen() {
   const [editing, setEditing] = useState<Usuario | null>(null);
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [idSucursal, setIdSucursal] = useState<number>(sucursalesActivas[0]?.idSucursal ?? 1);
   const [err, setErr] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
+  const [confirmBajaEnc, setConfirmBajaEnc] = useState<Usuario | null>(null);
 
   function openNew() {
     setEditing(null);
     setNombre('');
     setEmail('');
+    setPassword('');
+    setShowPass(false);
     setIdSucursal(sucursalesActivas[0]?.idSucursal ?? 1);
     setErr(null);
     setDialogOpen(true);
@@ -33,6 +38,8 @@ export default function EncargadosScreen() {
     setEditing(u);
     setNombre(u.nombre);
     setEmail(u.email);
+    setPassword('');
+    setShowPass(false);
     setIdSucursal(u.idSucursal ?? sucursalesActivas[0]?.idSucursal ?? 1);
     setErr(null);
     setDialogOpen(true);
@@ -42,10 +49,10 @@ export default function EncargadosScreen() {
     setErr(null);
     try {
       if (editing) {
-        editarEncargado(editing.idUsuario, nombre, email, idSucursal);
+        editarEncargado(editing.idUsuario, nombre, email, idSucursal, password || undefined);
         setSnack('Encargado actualizado.');
       } else {
-        crearEncargado(nombre, email, idSucursal);
+        crearEncargado(nombre, email, password, idSucursal);
         setSnack('Cuenta de encargado creada.');
       }
       setDialogOpen(false);
@@ -95,10 +102,7 @@ export default function EncargadosScreen() {
                   <Button
                     mode="text"
                     textColor={COLORS.errText}
-                    onPress={() => {
-                      bajaEncargado(u.idUsuario);
-                      setSnack(`Encargado ${u.nombre} dado de baja.`);
-                    }}
+                    onPress={() => setConfirmBajaEnc(u)}
                   >
                     Dar de baja
                   </Button>
@@ -123,6 +127,21 @@ export default function EncargadosScreen() {
               mode="outlined"
               style={styles.input}
             />
+            <TextInput
+              label={editing ? 'Nueva contraseña (opcional)' : 'Contraseña (mín. 8) *'}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPass}
+              autoCapitalize="none"
+              mode="outlined"
+              right={
+                <TextInput.Icon
+                  icon={showPass ? 'eye-off-outline' : 'eye-outline'}
+                  onPress={() => setShowPass((p) => !p)}
+                />
+              }
+              style={styles.input}
+            />
             <Text variant="labelLarge" style={styles.title}>
               Sucursal asignada
             </Text>
@@ -143,6 +162,29 @@ export default function EncargadosScreen() {
             <Button onPress={() => setDialogOpen(false)}>Cancelar</Button>
             <Button mode="contained" onPress={handleSave}>
               Guardar
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+        <Dialog visible={confirmBajaEnc != null} onDismiss={() => setConfirmBajaEnc(null)} style={styles.dialog}>
+          <Dialog.Title style={{ color: COLORS.errText }}>Confirmar baja de encargado</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              ¿Desactivar la cuenta de {confirmBajaEnc?.nombre}? No podrá iniciar sesión, pero se conservará el historial de sus operaciones.
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setConfirmBajaEnc(null)}>Cancelar</Button>
+            <Button
+              mode="contained"
+              buttonColor={COLORS.errText}
+              onPress={() => {
+                if (!confirmBajaEnc) return;
+                bajaEncargado(confirmBajaEnc.idUsuario);
+                setSnack(`Encargado ${confirmBajaEnc.nombre} dado de baja.`);
+                setConfirmBajaEnc(null);
+              }}
+            >
+              Confirmar baja
             </Button>
           </Dialog.Actions>
         </Dialog>

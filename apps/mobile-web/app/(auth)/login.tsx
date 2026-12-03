@@ -36,7 +36,7 @@ export default function LoginScreen() {
       if (usuario.rol === 'ADMINISTRADOR') {
         router.replace('/(admin)/resumen');
       } else {
-        router.replace('/(encargado)/vender');
+        router.replace('/(encargado)/(tabs)/inicio');
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -194,11 +194,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    color: COLORS.text,
+    color: COLORS.surface,
     fontWeight: '700',
   },
   subtitle: {
-    color: COLORS.mutedText,
+    color: COLORS.accent,
   },
   card: {
     backgroundColor: COLORS.surface,
