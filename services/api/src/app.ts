@@ -1,20 +1,13 @@
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
-import { ZodError } from 'zod';
+import { ZodError, z } from 'zod';
 import { env } from './env';
+import { HttpError } from './lib/errors';
 import { prisma } from './prisma';
+import { authRouter } from './routes/auth.routes';
 
-export class HttpError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-    public readonly details?: unknown,
-  ) {
-    super(message);
-  }
-}
+export { HttpError };
 
 export const app = express();
 
@@ -44,6 +37,8 @@ app.get('/api/v1/health', async (_req, res) => {
   }
 });
 
+app.use('/api/v1/auth', authRouter);
+
 app.use((_req, res) => {
   res.status(404).json({
     error: {
@@ -70,7 +65,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       error: {
         code: 'VALIDACION_ERROR',
         message: 'Los datos enviados no son válidos.',
-        details: err.flatten().fieldErrors,
+        details: z.flattenError(err).fieldErrors,
       },
     });
     return;

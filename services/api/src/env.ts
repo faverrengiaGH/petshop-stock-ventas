@@ -7,12 +7,14 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatorio'),
   KAFKA_BROKERS: z.string().min(1).default('localhost:9092'),
   CORS_ORIGIN: z.string().default('*'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET debe tener al menos 32 caracteres'),
+  JWT_EXPIRES_IN: z.string().min(1).default('8h'),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('Error en variables de entorno:', parsed.error.flatten().fieldErrors);
+  console.error('Error en variables de entorno:', z.flattenError(parsed.error).fieldErrors);
   process.exit(1);
 }
 
