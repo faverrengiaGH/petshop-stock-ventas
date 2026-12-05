@@ -99,8 +99,8 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 - `GET /sucursales/:idSucursal/stock/:idProducto` (`CU-23`)
   - Incluye además `ultimoPrecioCompraKg`, `costoFifoKg` y `margenPorcentaje`.
 - `PATCH /sucursales/:idSucursal/stock/:idProducto/precios` (`CU-06`)
-  - **Body:** `{ "precioVentaBolsa"?: number, "precioVentaKg"?: number, "stockMinimoKg"?: number }`
-  - **Regla `RN-06-2`:** rechaza con `409` (`PRECIO_MENOR_AL_COSTO`) si el precio por kg equivalente es menor al `precioCompraKg` del lote más reciente.
+  - **Body:** `{ "precioVentaBolsa"?: number, "precioVentaKg"?: number, "promocionPorcentaje"?: number | null, "stockMinimoKg"?: number }`
+  - **Regla `RN-06-2`:** rechaza con `409` (`PRECIO_MENOR_AL_COSTO`) si el precio efectivo por kg (incluyendo descuento promocional) es menor al `precioCompraKg` del lote más reciente.
 - `POST /sucursales/:idSucursal/stock/:idProducto/baja` (`CU-09`)
   - **Body:** `{ "confirmado": boolean }` (baja lógica en `STOCK_SUCURSAL.activo = false`).
 
@@ -145,11 +145,12 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ```json
 {
   "items": [
-    { "idProducto": 3, "formato": "KG", "cantidad": 2.5 },
+    { "idProducto": 3, "formato": "KG", "cantidad": 2.5, "subtotalManual": 7000 },
     { "idProducto": 7, "formato": "BOLSA", "cantidad": 1 }
   ]
 }
 ```
+  - Si `subtotalManual` difiere del precio de lista/promo, la diferencia (`>= 0`) se registra en `descuentoPromocion` para el reporte mensual.
   - **201 Created:** devuelve `{ idVenta, fechaHora, total, items: [{ idProducto, formato, cantidad, kgDescontados, precioAplicado, subtotal }] }`. Publica evento Kafka `venta.registrada`.
 
 ### Consultar Ventas de Sucursal (`CU-25`)
@@ -162,10 +163,15 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ## 6. Gastos Fijos y Anotaciones (`CU-10`, `CU-11`, `CU-15`)
 - `GET /sucursales/:idSucursal/gastos?periodo=AAAA-MM`
 - `POST /sucursales/:idSucursal/gastos` → `{ "descripcion": string, "monto": number, "periodo": "AAAA-MM" }` → `201` (publica `gasto.registrado`).
+- `PATCH /sucursales/:idSucursal/gastos/:idGasto` → `{ "descripcion"?: string, "monto"?: number, "periodo"?: "AAAA-MM" }`.
+- `DELETE /sucursales/:idSucursal/gastos/:idGasto` → `204`.
 - `GET /sucursales/:idSucursal/anotaciones` (`CU-15`, orden descendente).
 - `POST /sucursales/:idSucursal/anotaciones` (`CU-10`) → `{ "contenido": string }`.
 - `PATCH /sucursales/:idSucursal/anotaciones/:idAnotacion` → `{ "contenido": string }`.
 - `DELETE /sucursales/:idSucursal/anotaciones/:idAnotacion` → `204`.
+- `GET /sucursales/:idSucursal/contactos` → agenda rápida de teléfonos de la sucursal.
+- `POST /sucursales/:idSucursal/contactos` → `{ "nombre": string, "telefono": string, "detalle"?: string }`.
+- `DELETE /sucursales/:idSucursal/contactos/:idContacto` → `204`.
 
 ---
 

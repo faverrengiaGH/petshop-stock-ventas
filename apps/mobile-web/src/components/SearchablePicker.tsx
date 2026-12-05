@@ -1,0 +1,141 @@
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Dialog, List, Portal, Searchbar, Text, TextInput } from 'react-native-paper';
+import { COLORS } from '../theme/theme';
+
+export interface PickerOption {
+  value: string;
+  label: string;
+  subtitle?: string;
+}
+
+interface Props {
+  label: string;
+  value: string;
+  options: PickerOption[];
+  placeholder?: string;
+  allowCreate?: boolean;
+  onSelect: (value: string) => void;
+  onCreateNew?: (newLabel: string) => string;
+}
+
+export function SearchablePicker({
+  label,
+  value,
+  options,
+  placeholder = 'Seleccionar...',
+  allowCreate = false,
+  onSelect,
+  onCreateNew,
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  const selectedOption = options.find((o) => o.value === value);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (o) =>
+        o.label.toLowerCase().includes(q) ||
+        (o.subtitle && o.subtitle.toLowerCase().includes(q)),
+    );
+  }, [options, query]);
+
+  const exactMatch = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q.length > 0 && options.some((o) => o.label.toLowerCase() === q);
+  }, [options, query]);
+
+  function handleCreate() {
+    const clean = query.trim();
+    if (!clean || !onCreateNew) return;
+    const createdVal = onCreateNew(clean);
+    onSelect(createdVal);
+    setQuery('');
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button">
+        <View pointerEvents="none">
+          <TextInput
+            label={label}
+            value={selectedOption?.label ?? (value || '')}
+            placeholder={placeholder}
+            mode="outlined"
+            editable={false}
+            right={<TextInput.Icon icon="chevron-down" />}
+            style={styles.input}
+          />
+        </View>
+      </Pressable>
+
+      <Portal>
+        <Dialog visible={open} onDismiss={() => setOpen(false)} style={styles.dialog}>
+          <Dialog.Title style={styles.title}>{label}</Dialog.Title>
+          <Dialog.Content style={styles.dialogContent}>
+            <Searchbar
+              placeholder="Buscar..."
+              value={query}
+              onChangeText={setQuery}
+              style={styles.search}
+            />
+            <ScrollView style={styles.listScroll} keyboardShouldPersistTaps="handled">
+              {filtered.map((opt) => (
+                <List.Item
+                  key={opt.value}
+                  title={opt.label}
+                  description={opt.subtitle}
+                  onPress={() => {
+                    onSelect(opt.value);
+                    setQuery('');
+                    setOpen(false);
+                  }}
+                  right={(p) =>
+                    opt.value === value ? <List.Icon {...p} icon="check" color={COLORS.primary} /> : null
+                  }
+                  style={styles.item}
+                />
+              ))}
+              {filtered.length === 0 && !allowCreate ? (
+                <Text variant="bodyMedium" style={styles.empty}>
+                  Sin resultados.
+                </Text>
+              ) : null}
+              {allowCreate && query.trim().length > 0 && !exactMatch && onCreateNew ? (
+                <Button
+                  mode="outlined"
+                  icon="plus"
+                  onPress={handleCreate}
+                  contentStyle={styles.createBtn}
+                  style={styles.createWrap}
+                >
+                  Crear "{query.trim()}"
+                </Button>
+              ) : null}
+            </ScrollView>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setOpen(false)}>Cerrar</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  input: { backgroundColor: COLORS.surface },
+  dialog: { backgroundColor: COLORS.surface, maxHeight: '80%' },
+  title: { color: COLORS.text, fontWeight: '700' },
+  dialogContent: { gap: 10 },
+  search: { backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.borderSubtle },
+  listScroll: { maxHeight: 280 },
+  item: { minHeight: 52 },
+  empty: { color: COLORS.mutedText, paddingVertical: 12, textAlign: 'center' },
+  createWrap: { marginTop: 8, borderColor: COLORS.primary },
+  createBtn: { minHeight: 48 },
+});

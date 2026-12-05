@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
+import { useStore } from '../context/StoreContext';
+import { COLORS } from '../theme/theme';
+
+interface Props {
+  visible: boolean;
+  idSucursal: number;
+  idProducto: number | null;
+  productoNombre: string;
+  onDismiss: () => void;
+  onSuccess: (mensaje: string) => void;
+}
+
+export function TerminarBolsaDialog({
+  visible,
+  idSucursal,
+  idProducto,
+  productoNombre,
+  onDismiss,
+  onSuccess,
+}: Props) {
+  const { obtenerRemanenteBolsa, terminarBolsa } = useStore();
+  const [kgInput, setKgInput] = useState('0');
+  const [motivo, setMotivo] = useState('Cierre físico de bolsa en mostrador');
+  const [error, setError] = useState<string | null>(null);
+
+  const info = idProducto != null ? obtenerRemanenteBolsa(idSucursal, idProducto) : null;
+
+  useEffect(() => {
+    if (visible && info) {
+      setKgInput(String(info.cantidadSugeridaKg));
+      setMotivo('Cierre físico de bolsa en mostrador');
+      setError(null);
+    }
+  }, [visible, info?.idLote, info?.cantidadSugeridaKg]);
+
+  function handleConfirm() {
+    if (idProducto == null) return;
+    const parsed = Number(kgInput.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setError('Ingresá una cantidad en kg mayor a cero.');
+      return;
+    }
+    try {
+      const ajuste = terminarBolsa(idSucursal, idProducto, parsed, motivo);
+      onDismiss();
+      onSuccess(`Merma registrada: ${ajuste.cantidadKg} kg de ${ajuste.productoNombre}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar la merma.');
+    }
+  }
+
+  return (
+    <Portal>
+      <Dialog visible={visible} onDismiss={onDismiss} style={styles.dialog}>
+        <Dialog.Title style={styles.title}>Terminar bolsa abierta</Dialog.Title>
+        <Dialog.Content style={styles.content}>
+          <Text variant="bodyLarge" style={styles.product}>
+            {productoNombre}
+          </Text>
+          {info ? (
+            <View style={styles.noticeBox}>
+              <Text variant="bodyMedium" style={styles.noticeText}>
+                Lote FIFO #{info.idLote} · Remanente sugerido: {info.cantidadSugeridaKg} kg. Se
+                registrará como merma sin modificar tus ventas.
+              </Text>
+            </View>
+          ) : (
+            <Text variant="bodyMedium" style={styles.errorText}>
+              No hay lotes activos con saldo disponible.
+            </Text>
+          )}
+
+          <TextInput
+            label="Cantidad a dar de baja (kg)"
+            value={kgInput}
+            onChangeText={setKgInput}
+            keyboardType="decimal-pad"
+            mode="outlined"
+            style={styles.input}
+          />
+          <TextInput
+            label="Motivo (opcional)"
+            value={motivo}
+            onChangeText={setMotivo}
+            mode="outlined"
+            style={styles.input}
+          />
+          {error ? (
+            <Text variant="bodySmall" style={styles.errorText}>
+              {error}
+            </Text>
+          ) : null}
+        </Dialog.Content>
+        <Dialog.Actions style={styles.actions}>
+          <Button onPress={onDismiss} textColor={COLORS.mutedText} contentStyle={styles.btn}>
+            Cancelar
+          </Button>
+          <Button
+            mode="contained"
+            buttonColor={COLORS.errText}
+            onPress={handleConfirm}
+            disabled={!info}
+            contentStyle={styles.btn}
+          >
+            Confirmar merma
+          </Button>
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
+  );
+}
+
+const styles = StyleSheet.create({
+  dialog: { backgroundColor: COLORS.surface, borderRadius: 8 },
+  title: { color: COLORS.errText, fontWeight: '700' },
+  content: { gap: 10 },
+  product: { color: COLORS.text, fontWeight: '700' },
+  noticeBox: {
+    backgroundColor: COLORS.errBg,
+    borderColor: COLORS.errText,
+    borderWidth: 1,
+    borderRadius: 6,
+    padding: 10,
+  },
+  noticeText: { color: COLORS.errText, fontWeight: '600' },
+  input: { backgroundColor: COLORS.surface },
+  errorText: { color: COLORS.errText, fontWeight: '600' },
+  actions: { paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
+  btn: { minHeight: 48 },
+});

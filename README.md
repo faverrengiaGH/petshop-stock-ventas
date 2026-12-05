@@ -40,6 +40,6 @@ Aplicación híbrida (**React Native + Expo + React Native Paper** para Android/
 - [x] Revisión crítica: multi-cliente (`ORGANIZACION`), Kafka, stock en `kg`, *"Terminar bolsa"* (`CU-24`) y ventas por sucursal (`CU-25`).
 - [x] Sistema de diseño (*Minimalist Elegance* + `#1985A1` flujo / `#EF8354` alertas) y wireframes visuales responsivos a fuente del dispositivo.
 - [x] Contrato de API REST (`docs/API_CONTRACT.md`) y guía de flujo Git (`docs/GIT_WORKFLOW.md`).
-- [ ] Scaffolding técnico: `docker-compose.yml` (MySQL + Kafka), `schema.prisma` y app base Expo.
-- [ ] Implementación de API REST + Consumers Kafka (`services/api`).
-- [ ] Implementación de App Híbrida + Panel Admin (`apps/mobile-web`).
+- [x] App Híbrida + Panel Admin (`apps/mobile-web` en rama `feat/front-setup`, funcionando con mocks tipados).
+- [ ] Scaffolding Backend: `docker-compose.yml` (MySQL + Kafka), `schema.prisma` y API REST (`services/api`).
+- [ ] Integración Front ↔ Back (`USE_MOCKS = false`).
