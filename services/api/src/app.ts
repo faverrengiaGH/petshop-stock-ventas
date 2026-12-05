@@ -6,6 +6,8 @@ import { env } from './env';
 import { HttpError } from './lib/errors';
 import { prisma } from './prisma';
 import { authRouter } from './routes/auth.routes';
+import { encargadosRouter } from './routes/encargados.routes';
+import { sucursalesRouter } from './routes/sucursales.routes';
 
 export { HttpError };
 
@@ -38,6 +40,8 @@ app.get('/api/v1/health', async (_req, res) => {
 });
 
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/sucursales', sucursalesRouter);
+app.use('/api/v1/encargados', encargadosRouter);
 
 app.use((_req, res) => {
   res.status(404).json({
