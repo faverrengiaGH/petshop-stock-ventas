@@ -5,11 +5,13 @@ import { ZodError, z } from 'zod';
 import { env } from './env';
 import { HttpError } from './lib/errors';
 import { prisma } from './prisma';
+import { ajustesRouter } from './routes/ajustes.routes';
 import { authRouter } from './routes/auth.routes';
 import { encargadosRouter } from './routes/encargados.routes';
 import { productosRouter } from './routes/productos.routes';
 import { stockRouter } from './routes/stock.routes';
 import { sucursalesRouter } from './routes/sucursales.routes';
+import { sucursalVentasRouter, ventasRouter } from './routes/ventas.routes';
 
 export { HttpError };
 
@@ -43,8 +45,11 @@ app.get('/api/v1/health', async (_req, res) => {
 
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/productos', productosRouter);
+app.use('/api/v1/ventas', ventasRouter);
 app.use('/api/v1/sucursales', sucursalesRouter);
 app.use('/api/v1/sucursales', stockRouter);
+app.use('/api/v1/sucursales', ajustesRouter);
+app.use('/api/v1/sucursales', sucursalVentasRouter);
 app.use('/api/v1/encargados', encargadosRouter);
 
 app.use((_req, res) => {
