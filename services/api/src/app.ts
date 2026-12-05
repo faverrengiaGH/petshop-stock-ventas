@@ -8,6 +8,7 @@ import { prisma } from './prisma';
 import { ajustesRouter } from './routes/ajustes.routes';
 import { authRouter } from './routes/auth.routes';
 import { encargadosRouter } from './routes/encargados.routes';
+import { operacionesRouter } from './routes/operaciones.routes';
 import { productosRouter } from './routes/productos.routes';
 import { stockRouter } from './routes/stock.routes';
 import { sucursalesRouter } from './routes/sucursales.routes';
@@ -50,6 +51,7 @@ app.use('/api/v1/sucursales', sucursalesRouter);
 app.use('/api/v1/sucursales', stockRouter);
 app.use('/api/v1/sucursales', ajustesRouter);
 app.use('/api/v1/sucursales', sucursalVentasRouter);
+app.use('/api/v1/sucursales', operacionesRouter);
 app.use('/api/v1/encargados', encargadosRouter);
 
 app.use((_req, res) => {
