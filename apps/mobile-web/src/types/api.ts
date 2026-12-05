@@ -1,0 +1,126 @@
+export type Rol = 'ENCARGADO' | 'ADMINISTRADOR';
+export type FormatoVenta = 'BOLSA' | 'KG';
+export type EstadoStock = 'NORMAL' | 'BAJO' | 'AGOTADO' | 'INACTIVO';
+
+export interface Usuario {
+  idUsuario: number;
+  idOrganizacion: number;
+  idSucursal: number | null;
+  sucursalNombre?: string;
+  nombre: string;
+  email: string;
+  rol: Rol;
+  activo?: boolean;
+}
+
+export interface LoginResponse {
+  token: string;
+  usuario: Usuario;
+}
+
+export interface LoteItem {
+  idLote: number;
+  idSucursal: number;
+  idProducto: number;
+  cantidadIngresadaKg: number;
+  cantidadRestanteKg: number;
+  precioCompraKg: number;
+  esStockInicial: boolean;
+  fechaIngreso: string;
+}
+
+export interface StockSucursalItem {
+  idSucursal: number;
+  idProducto: number;
+  nombre: string;
+  marca: string;
+  categoria: string;
+  pesoBolsaKg: number;
+  cantidadDisponibleKg: number;
+  bolsasEquivalentes: number;
+  precioVentaBolsa: number | null;
+  precioVentaKg: number | null;
+  promocionPorcentaje?: number | null;
+  stockMinimoKg: number;
+  activo: boolean;
+  estadoStock: EstadoStock;
+}
+
+export interface VentaItemInput {
+  idProducto: number;
+  formato: FormatoVenta;
+  cantidad: number;
+  subtotalManual?: number;
+  terminarBolsa?: boolean;
+}
+
+export interface VentaRegistrada {
+  idVenta: number;
+  idSucursal: number;
+  fechaHora: string;
+  vendedorNombre: string;
+  total: number;
+  costoFifoTotal: number;
+  items: {
+    idProducto: number;
+    productoNombre: string;
+    formato: FormatoVenta;
+    cantidad: number;
+    kgDescontados: number;
+    precioAplicado: number;
+    descuentoPromocion?: number;
+    subtotal: number;
+  }[];
+}
+
+export interface ContactoSucursal {
+  idContacto: number;
+  idSucursal: number;
+  nombre: string;
+  telefono: string;
+  detalle?: string;
+}
+
+export interface AjusteStock {
+  idAjuste: number;
+  idSucursal: number;
+  idProducto: number;
+  productoNombre: string;
+  idLote: number;
+  tipo: 'MERMA_CIERRE_BOLSA' | 'AJUSTE_MANUAL';
+  cantidadKg: number;
+  costoMerma: number;
+  motivo: string;
+  fechaHora: string;
+}
+
+export interface GastoFijo {
+  idGasto: number;
+  idSucursal: number;
+  descripcion: string;
+  monto: number;
+  periodo: string; // AAAA-MM
+}
+
+export interface Anotacion {
+  idAnotacion: number;
+  idSucursal: number;
+  autorNombre: string;
+  contenido: string;
+  fechaCreacion: string;
+}
+
+export interface SucursalResumen {
+  idSucursal: number;
+  nombre: string;
+  direccion: string;
+  activa: boolean;
+}
+
+export interface AlertaActiva {
+  id: string;
+  idSucursal: number;
+  sucursalNombre: string;
+  tipo: 'STOCK_BAJO' | 'RENTABILIDAD_NEGATIVA';
+  mensaje: string;
+}
