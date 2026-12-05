@@ -145,13 +145,14 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ```json
 {
   "items": [
-    { "idProducto": 3, "formato": "KG", "cantidad": 2.5, "subtotalManual": 7000 },
+    { "idProducto": 3, "formato": "KG", "cantidad": 2.5, "subtotalManual": 7000, "terminarBolsa": true },
     { "idProducto": 7, "formato": "BOLSA", "cantidad": 1 }
   ]
 }
 ```
   - Si `subtotalManual` difiere del precio de lista/promo, la diferencia (`>= 0`) se registra en `descuentoPromocion` para el reporte mensual.
-  - **201 Created:** devuelve `{ idVenta, fechaHora, total, items: [{ idProducto, formato, cantidad, kgDescontados, precioAplicado, subtotal }] }`. Publica evento Kafka `venta.registrada`.
+  - Si `formato === "KG"` y `terminarBolsa: true`, en la misma transacción ACID se descuenta como `AJUSTE_STOCK` (`MERMA_CIERRE_BOLSA`) el remanente de la bolsa abierta del lote FIFO más antiguo.
+  - **201 Created:** devuelve `{ idVenta, idSucursal, fechaHora, vendedorNombre, total, costoFifoTotal, items: [{ idProducto, productoNombre, formato, cantidad, kgDescontados, precioAplicado, descuentoPromocion, subtotal }], ajustes }`. Publica evento Kafka `venta.registrada` (y `stock.ajustado` si corresponde).
 
 ### Consultar Ventas de Sucursal (`CU-25`)
 - `GET /sucursales/:idSucursal/ventas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&page=1&limit=20`
