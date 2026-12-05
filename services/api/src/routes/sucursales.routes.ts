@@ -34,9 +34,7 @@ const bajaSchema = z.object({
 
 export const sucursalesRouter = Router();
 
-sucursalesRouter.use(requireAuth, requireRole('ADMINISTRADOR'));
-
-sucursalesRouter.get('/', async (req, res) => {
+sucursalesRouter.get('/', requireAuth, requireRole('ADMINISTRADOR'), async (req, res) => {
   const { activa } = listQuerySchema.parse(req.query);
   const { idOrganizacion } = req.auth!;
 
@@ -57,7 +55,7 @@ sucursalesRouter.get('/', async (req, res) => {
   res.status(200).json(sucursales);
 });
 
-sucursalesRouter.post('/', async (req, res) => {
+sucursalesRouter.post('/', requireAuth, requireRole('ADMINISTRADOR'), async (req, res) => {
   const { nombre, direccion } = createSucursalSchema.parse(req.body);
   const { idOrganizacion } = req.auth!;
 
@@ -84,7 +82,7 @@ sucursalesRouter.post('/', async (req, res) => {
   }
 });
 
-sucursalesRouter.patch('/:idSucursal', async (req, res) => {
+sucursalesRouter.patch('/:idSucursal', requireAuth, requireRole('ADMINISTRADOR'), async (req, res) => {
   const idSucursal = idParamSchema.parse(req.params.idSucursal);
   const data = updateSucursalSchema.parse(req.body);
   const { idOrganizacion } = req.auth!;
@@ -121,7 +119,7 @@ sucursalesRouter.patch('/:idSucursal', async (req, res) => {
   }
 });
 
-sucursalesRouter.post('/:idSucursal/baja', async (req, res) => {
+sucursalesRouter.post('/:idSucursal/baja', requireAuth, requireRole('ADMINISTRADOR'), async (req, res) => {
   const idSucursal = idParamSchema.parse(req.params.idSucursal);
   const { confirmado } = bajaSchema.parse(req.body);
   const { idOrganizacion } = req.auth!;
