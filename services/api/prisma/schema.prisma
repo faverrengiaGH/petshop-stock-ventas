@@ -22,6 +22,11 @@ enum TipoAjusteStock {
   AJUSTE_MANUAL
 }
 
+enum TipoAlerta {
+  STOCK_BAJO
+  RENTABILIDAD_NEGATIVA
+}
+
 model Organizacion {
   idOrganizacion Int      @id @default(autoincrement()) @map("id_organizacion")
   nombre         String   @db.VarChar(100)
@@ -31,6 +36,7 @@ model Organizacion {
   sucursales Sucursal[]
   usuarios   Usuario[]
   productos  Producto[]
+  alertas    Alerta[]
 
   @@map("ORGANIZACION")
 }
@@ -51,6 +57,7 @@ model Sucursal {
   gastosFijos  GastoFijo[]
   anotaciones  Anotacion[]
   contactos    ContactoSucursal[]
+  alertas      Alerta[]
 
   @@unique([idOrganizacion, nombre])
   @@index([idOrganizacion])
@@ -94,6 +101,7 @@ model Producto {
   lotes         Lote[]
   detallesVenta DetalleVenta[]
   ajustesStock  AjusteStock[]
+  alertas       Alerta[]
 
   @@index([idOrganizacion])
   @@index([idOrganizacion, categoria])
@@ -253,4 +261,27 @@ model ContactoSucursal {
 
   @@index([idSucursal])
   @@map("CONTACTO_SUCURSAL")
+}
+
+model Alerta {
+  idAlerta           Int        @id @default(autoincrement()) @map("id_alerta")
+  idOrganizacion     Int        @map("id_organizacion")
+  idSucursal         Int        @map("id_sucursal")
+  idProducto         Int?       @map("id_producto")
+  tipo               TipoAlerta
+  claveUnica         String     @unique @map("clave_unica") @db.VarChar(80)
+  mensaje            String     @db.VarChar(255)
+  resuelta           Boolean    @default(false)
+  ultimoEventId      String?    @map("ultimo_event_id") @db.VarChar(36)
+  fechaCreacion      DateTime   @default(now()) @map("fecha_creacion")
+  fechaActualizacion DateTime   @updatedAt @map("fecha_actualizacion")
+
+  organizacion Organizacion @relation(fields: [idOrganizacion], references: [idOrganizacion])
+  sucursal     Sucursal     @relation(fields: [idSucursal], references: [idSucursal])
+  producto     Producto?    @relation(fields: [idProducto], references: [idProducto])
+
+  @@index([idOrganizacion, resuelta])
+  @@index([idSucursal, resuelta])
+  @@index([idProducto])
+  @@map("ALERTA")
 }
