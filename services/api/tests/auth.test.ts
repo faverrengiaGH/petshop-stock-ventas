@@ -257,4 +257,36 @@ describe('Auth CU-02, RN-02-2 y Multi-Tenant', () => {
       (err: unknown) => err instanceof HttpError && err.status === 403,
     );
   });
+
+  it('requireAuth revoca de inmediato un JWT ya emitido si el usuario pasa a inactivo', async () => {
+    const loginRes = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: encargadoEmail, password: validPassword }),
+    });
+    assert.equal(loginRes.status, 200);
+    const { token, usuario } = (await loginRes.json()) as {
+      token: string;
+      usuario: { idUsuario: number };
+    };
+
+    const okBefore = await fetch(`${baseUrl}/productos`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(okBefore.status, 200);
+
+    await prisma.usuario.update({
+      where: { idUsuario: usuario.idUsuario },
+      data: { activo: false },
+    });
+
+    const rejectedAfter = await fetch(`${baseUrl}/productos`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(rejectedAfter.status, 403);
+    assert.equal(
+      ((await rejectedAfter.json()) as { error: { code: string } }).error.code,
+      'CUENTA_INACTIVA',
+    );
+  });
 });

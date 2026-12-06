@@ -201,6 +201,63 @@ describe('Apache Kafka: Producer, Consumer idempotente y GET /admin/alertas', ()
       where: { idOrganizacion: orgAId, idProducto: prod.idProducto },
     });
     assert.equal(alertaResuelta.resuelta, true);
+
+    // Subir stockMinimoKg por encima de 15 kg y procesar precio.actualizado -> vuelve a activar STOCK_BAJO
+    await prisma.stockSucursal.update({
+      where: { idSucursal_idProducto: { idSucursal: sucAId, idProducto: prod.idProducto } },
+      data: { stockMinimoKg: 25 },
+    });
+    await processDomainEvent(KAFKA_TOPICS.PRECIO_ACTUALIZADO, {
+      eventId: '00000000-0000-4000-8000-000000000003',
+      timestamp: new Date().toISOString(),
+      idOrganizacion: orgAId,
+      idSucursal: sucAId,
+      payload: { idProducto: prod.idProducto },
+    });
+    const alertaReactivada = await prisma.alerta.findFirstOrThrow({
+      where: { idOrganizacion: orgAId, idProducto: prod.idProducto },
+    });
+    assert.equal(alertaReactivada.resuelta, false);
+  });
+
+  it('gasto.registrado crea RENTABILIDAD_NEGATIVA y se resuelve al eliminar/corregir el gasto', async () => {
+    const gasto = await prisma.gastoFijo.create({
+      data: {
+        idSucursal: sucAId,
+        descripcion: 'Gasto erróneo gigante',
+        monto: 999999,
+        periodo: '2026-10',
+      },
+    });
+
+    await processDomainEvent(KAFKA_TOPICS.GASTO_REGISTRADO, {
+      eventId: '00000000-0000-4000-8000-000000000010',
+      timestamp: new Date().toISOString(),
+      idOrganizacion: orgAId,
+      idSucursal: sucAId,
+      payload: { idGasto: gasto.idGasto, periodo: '2026-10' },
+    });
+
+    const alertaNeg = await prisma.alerta.findUniqueOrThrow({
+      where: { claveUnica: `rentabilidad:${sucAId}:2026-10` },
+    });
+    assert.equal(alertaNeg.tipo, 'RENTABILIDAD_NEGATIVA');
+    assert.equal(alertaNeg.resuelta, false);
+
+    // Borrar el gasto y re-evaluar -> la alerta debe resolverse automáticamente
+    await prisma.gastoFijo.delete({ where: { idGasto: gasto.idGasto } });
+    await processDomainEvent(KAFKA_TOPICS.GASTO_REGISTRADO, {
+      eventId: '00000000-0000-4000-8000-000000000011',
+      timestamp: new Date().toISOString(),
+      idOrganizacion: orgAId,
+      idSucursal: sucAId,
+      payload: { accion: 'ELIMINADO', idGasto: gasto.idGasto, periodo: '2026-10' },
+    });
+
+    const alertaResuelta = await prisma.alerta.findUniqueOrThrow({
+      where: { claveUnica: `rentabilidad:${sucAId}:2026-10` },
+    });
+    assert.equal(alertaResuelta.resuelta, true);
   });
 
   it('E2E real con Kafka en Docker: POST /ventas genera alerta STOCK_BAJO, GET /admin/alertas la lista y POST /lotes la resuelve', async () => {

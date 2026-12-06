@@ -98,7 +98,7 @@ ajustesRouter.post('/:idSucursal/ajustes', requireAuth, async (req, res) => {
       WHERE s.id_sucursal = ${idSucursal}
         AND s.id_producto = ${idProducto}
         AND p.id_organizacion = ${auth.idOrganizacion}
-      FOR UPDATE
+      FOR UPDATE OF s
     `);
 
     const [loteRow] = await tx.$queryRaw<LockedOldestLoteRow[]>(Prisma.sql`
