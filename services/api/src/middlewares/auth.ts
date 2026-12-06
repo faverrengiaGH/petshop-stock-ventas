@@ -12,7 +12,11 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+export async function requireAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     throw new HttpError(401, 'NO_AUTENTICADO', 'Token de autenticación ausente o inválido.');
@@ -24,7 +28,39 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     throw new HttpError(401, 'NO_AUTENTICADO', 'Tu sesión expiró o el token no es válido.');
   }
 
-  req.auth = payload;
+  // Valida en vivo que cuenta, organización y sucursal sigan activas (revoca bajas al instante)
+  const usuario = await prisma.usuario.findFirst({
+    where: {
+      idUsuario: payload.idUsuario,
+      idOrganizacion: payload.idOrganizacion,
+    },
+    select: {
+      idUsuario: true,
+      idOrganizacion: true,
+      idSucursal: true,
+      rol: true,
+      activo: true,
+      organizacion: { select: { activa: true } },
+      sucursal: { select: { activa: true } },
+    },
+  });
+
+  const sucursalInactiva =
+    usuario?.rol === 'ENCARGADO' && (!usuario.sucursal || !usuario.sucursal.activa);
+  if (!usuario || !usuario.activo || !usuario.organizacion.activa || sucursalInactiva) {
+    throw new HttpError(
+      403,
+      'CUENTA_INACTIVA',
+      'Tu cuenta, sucursal u organización se encuentra inactiva.',
+    );
+  }
+
+  req.auth = {
+    idUsuario: usuario.idUsuario,
+    idOrganizacion: usuario.idOrganizacion,
+    idSucursal: usuario.idSucursal,
+    rol: usuario.rol,
+  };
   next();
 }
 
