@@ -1,6 +1,7 @@
-import { Prisma } from '@prisma/client';
 import type { Consumer } from 'kafkajs';
 import { env } from '../env';
+import { getArgentinaPeriodo } from '../lib/dates';
+import { aggregatePeriodo, emptyMetrics, summarizeBranchMetrics } from '../lib/rentabilidad';
 import { prisma } from '../prisma';
 import {
   type DomainEventEnvelope,
@@ -14,6 +15,7 @@ const SUBSCRIBED_TOPICS: KafkaTopic[] = [
   KAFKA_TOPICS.VENTA_REGISTRADA,
   KAFKA_TOPICS.STOCK_AJUSTADO,
   KAFKA_TOPICS.STOCK_INGRESADO,
+  KAFKA_TOPICS.PRECIO_ACTUALIZADO,
   KAFKA_TOPICS.GASTO_REGISTRADO,
 ];
 
@@ -93,61 +95,12 @@ async function evaluarRentabilidadPeriodo(
 ): Promise<void> {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)) return;
 
-  const [yearStr, monthStr] = periodo.split('-');
-  const start = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, 1));
-  const endExclusive = new Date(Date.UTC(Number(yearStr), Number(monthStr), 1));
-
-  const [ventas, ajustes, gastos] = await Promise.all([
-    prisma.venta.findMany({
-      where: { idSucursal, fechaHora: { gte: start, lt: endExclusive } },
-      include: {
-        detalles: {
-          include: {
-            consumos: { select: { cantidadConsumidaKg: true, costoUnitarioKg: true } },
-          },
-        },
-      },
-    }),
-    prisma.ajusteStock.findMany({
-      where: { idSucursal, fechaHora: { gte: start, lt: endExclusive } },
-      include: { lote: { select: { precioCompraKg: true } } },
-    }),
-    prisma.gastoFijo.findMany({
-      where: { idSucursal, periodo },
-    }),
-  ]);
-
-  let totalVentas = new Prisma.Decimal(0);
-  let costoFifo = new Prisma.Decimal(0);
-  for (const v of ventas) {
-    totalVentas = totalVentas.plus(v.total);
-    for (const d of v.detalles) {
-      for (const c of d.consumos) {
-        costoFifo = costoFifo.plus(c.cantidadConsumidaKg.mul(c.costoUnitarioKg));
-      }
-    }
-  }
-
-  let totalMermas = new Prisma.Decimal(0);
-  for (const a of ajustes) {
-    totalMermas = totalMermas.plus(a.cantidadKg.mul(a.lote.precioCompraKg));
-  }
-
-  let totalGastos = new Prisma.Decimal(0);
-  for (const g of gastos) {
-    totalGastos = totalGastos.plus(g.monto);
-  }
-
-  const rentabilidadNeta = totalVentas
-    .minus(costoFifo)
-    .minus(totalMermas)
-    .minus(totalGastos)
-    .toDecimalPlaces(2);
-
+  const { bySucursal } = await aggregatePeriodo([idSucursal], periodo);
+  const resumen = summarizeBranchMetrics(bySucursal.get(idSucursal) ?? emptyMetrics());
   const claveUnica = `rentabilidad:${idSucursal}:${periodo}`;
 
-  if (rentabilidadNeta.lt(0)) {
-    const mensaje = `Rentabilidad neta negativa en ${periodo}: $${Number(rentabilidadNeta).toFixed(2)}`;
+  if (resumen._raw.rentabilidadNeta.lt(0)) {
+    const mensaje = `Rentabilidad neta negativa en ${periodo}: $${resumen.rentabilidadNeta.toFixed(2)}`;
     await prisma.alerta.upsert({
       where: { claveUnica },
       create: {
@@ -188,7 +141,11 @@ export async function processDomainEvent(
     const productIds = Array.from(
       new Set(
         items
-          .map((it) => (typeof it === 'object' && it !== null ? Number((it as { idProducto?: unknown }).idProducto) : NaN))
+          .map((it) =>
+            typeof it === 'object' && it !== null
+              ? Number((it as { idProducto?: unknown }).idProducto)
+              : NaN,
+          )
           .filter((id) => Number.isInteger(id) && id > 0),
       ),
     );
@@ -196,11 +153,20 @@ export async function processDomainEvent(
     for (const idProducto of productIds) {
       await evaluarStockBajo(idOrganizacion, idSucursal, idProducto, eventId);
     }
-    await evaluarRentabilidadPeriodo(idOrganizacion, idSucursal, timestamp.slice(0, 7), eventId);
+    await evaluarRentabilidadPeriodo(
+      idOrganizacion,
+      idSucursal,
+      getArgentinaPeriodo(new Date(timestamp)),
+      eventId,
+    );
     return;
   }
 
-  if (topic === KAFKA_TOPICS.STOCK_AJUSTADO || topic === KAFKA_TOPICS.STOCK_INGRESADO) {
+  if (
+    topic === KAFKA_TOPICS.STOCK_AJUSTADO ||
+    topic === KAFKA_TOPICS.STOCK_INGRESADO ||
+    topic === KAFKA_TOPICS.PRECIO_ACTUALIZADO
+  ) {
     const idProducto = Number(payload.idProducto);
     if (Number.isInteger(idProducto) && idProducto > 0) {
       await evaluarStockBajo(idOrganizacion, idSucursal, idProducto, eventId);
@@ -209,7 +175,10 @@ export async function processDomainEvent(
   }
 
   if (topic === KAFKA_TOPICS.GASTO_REGISTRADO) {
-    const periodo = typeof payload.periodo === 'string' ? payload.periodo : timestamp.slice(0, 7);
+    const periodo =
+      typeof payload.periodo === 'string'
+        ? payload.periodo
+        : getArgentinaPeriodo(new Date(timestamp));
     await evaluarRentabilidadPeriodo(idOrganizacion, idSucursal, periodo, eventId);
   }
 }

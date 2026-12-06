@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { KAFKA_TOPICS, publishDomainEvent } from '../kafka/producer';
+import { getArgentinaDayEndUtc, getArgentinaDayStartUtc } from '../lib/dates';
 import { HttpError } from '../lib/errors';
 import { assertSucursalAccess, requireAuth, requireRole } from '../middlewares/auth';
 import { prisma } from '../prisma';
@@ -168,7 +169,7 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
         AND p.id_organizacion = ${auth.idOrganizacion}
         AND s.id_producto IN (${Prisma.join(uniqueProductIds)})
       ORDER BY s.id_producto ASC
-      FOR UPDATE
+      FOR UPDATE OF s
     `);
 
     const stockByProd = new Map<number, WorkingStock>();
@@ -524,8 +525,8 @@ sucursalVentasRouter.get('/:idSucursal/ventas', requireAuth, async (req, res) =>
   await assertSucursalAccess(auth, idSucursal);
 
   const fechaFilter: Prisma.DateTimeFilter = {};
-  if (desde) fechaFilter.gte = new Date(`${desde}T00:00:00.000Z`);
-  if (hasta) fechaFilter.lte = new Date(`${hasta}T23:59:59.999Z`);
+  if (desde) fechaFilter.gte = getArgentinaDayStartUtc(desde);
+  if (hasta) fechaFilter.lte = getArgentinaDayEndUtc(hasta);
 
   const where: Prisma.VentaWhereInput = {
     idSucursal,

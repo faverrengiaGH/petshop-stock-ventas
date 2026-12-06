@@ -333,4 +333,36 @@ describe('Reportes Mensuales (CU-07) y Consolidados (CU-14/20/21/22)', () => {
     });
     assert.equal(encOtherBranch.status, 403);
   });
+
+  it('respeta huso horario Argentina (UTC-3): una venta el 30/11 a las 22:30 ART cuenta en noviembre, no diciembre', async () => {
+    const enc = await prisma.usuario.findFirstOrThrow({
+      where: { idOrganizacion: orgId, rol: 'ENCARGADO' },
+    });
+    // 2026-11-30 22:30 ART = 2026-12-01 01:30 UTC
+    const ventaNocturna = await prisma.venta.create({
+      data: {
+        idSucursal: suc1Id,
+        idUsuario: enc.idUsuario,
+        fechaHora: new Date('2026-11-30T22:30:00-03:00'),
+        total: 1000,
+      },
+    });
+
+    try {
+      const [novRes, dicRes] = await Promise.all([
+        fetch(`${baseUrl}/sucursales/${suc1Id}/reportes/mensual?periodo=2026-11`, {
+          headers: { Authorization: `Bearer ${enc1Token}` },
+        }),
+        fetch(`${baseUrl}/sucursales/${suc1Id}/reportes/mensual?periodo=2026-12`, {
+          headers: { Authorization: `Bearer ${enc1Token}` },
+        }),
+      ]);
+      const nov = (await novRes.json()) as { totalFacturado: number };
+      const dic = (await dicRes.json()) as { totalFacturado: number };
+      assert.equal(nov.totalFacturado, 21000); // 20000 previos + 1000 nocturna
+      assert.equal(dic.totalFacturado, 30000); // sin contaminar diciembre
+    } finally {
+      await prisma.venta.delete({ where: { idVenta: ventaNocturna.idVenta } });
+    }
+  });
 });
