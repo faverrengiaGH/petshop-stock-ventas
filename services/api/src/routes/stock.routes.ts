@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
+import { KAFKA_TOPICS, publishDomainEvent } from '../kafka/producer';
 import { HttpError } from '../lib/errors';
 import { assertSucursalAccess, requireAuth } from '../middlewares/auth';
 import { prisma } from '../prisma';
@@ -324,8 +325,21 @@ stockRouter.patch('/:idSucursal/stock/:idProducto/precios', requireAuth, async (
     },
   });
 
-  // shortcut: publicar evento Kafka `precio.actualizado` al implementar feat/back-kafka
-  res.status(200).json(serializeStockItem(actualizado));
+  const serialized = serializeStockItem(actualizado);
+  await publishDomainEvent({
+    topic: KAFKA_TOPICS.PRECIO_ACTUALIZADO,
+    idOrganizacion: auth.idOrganizacion,
+    idSucursal,
+    payload: {
+      idProducto,
+      precioVentaBolsa: serialized.precioVentaBolsa,
+      precioVentaKg: serialized.precioVentaKg,
+      promocionPorcentaje: serialized.promocionPorcentaje,
+      stockMinimoKg: serialized.stockMinimoKg,
+    },
+  });
+
+  res.status(200).json(serialized);
 });
 
 // CU-09: Baja lógica de producto en sucursal
@@ -443,8 +457,7 @@ stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
     return { lote, stock };
   });
 
-  // shortcut: publicar evento Kafka `stock.ingresado` al implementar feat/back-kafka
-  res.status(201).json({
+  const responseBody = {
     lote: {
       idLote: resultado.lote.idLote,
       idSucursal: resultado.lote.idSucursal,
@@ -456,7 +469,22 @@ stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
       fechaIngreso: resultado.lote.fechaIngreso.toISOString().slice(0, 10),
     },
     stock: serializeStockItem(resultado.stock),
+  };
+
+  await publishDomainEvent({
+    topic: KAFKA_TOPICS.STOCK_INGRESADO,
+    idOrganizacion: auth.idOrganizacion,
+    idSucursal,
+    payload: {
+      idLote: responseBody.lote.idLote,
+      idProducto: responseBody.lote.idProducto,
+      cantidadIngresadaKg: responseBody.lote.cantidadIngresadaKg,
+      precioCompraKg: responseBody.lote.precioCompraKg,
+      esStockInicial: responseBody.lote.esStockInicial,
+    },
   });
+
+  res.status(201).json(responseBody);
 });
 
 // CU-08: Valorización FIFO de stock restante
