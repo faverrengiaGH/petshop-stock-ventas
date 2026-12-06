@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { KAFKA_TOPICS, publishDomainEvent } from '../kafka/producer';
+import { getArgentinaDateIso } from '../lib/dates';
 import { HttpError } from '../lib/errors';
 import { assertSucursalAccess, requireAuth } from '../middlewares/auth';
 import { prisma } from '../prisma';
@@ -418,7 +419,7 @@ stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
     );
   }
 
-  const fechaIso = body.fechaIngreso ?? new Date().toISOString().slice(0, 10);
+  const fechaIso = body.fechaIngreso ?? getArgentinaDateIso();
   const fechaIngreso = new Date(`${fechaIso}T00:00:00.000Z`);
 
   const resultado = await prisma.$transaction(async (tx) => {

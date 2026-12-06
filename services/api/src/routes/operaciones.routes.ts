@@ -152,7 +152,7 @@ operacionesRouter.patch('/:idSucursal/gastos/:idGasto', requireAuth, async (req,
 
   const existente = await prisma.gastoFijo.findFirst({
     where: { idGasto, idSucursal },
-    select: { idGasto: true },
+    select: { idGasto: true, periodo: true },
   });
   if (!existente) {
     throw new HttpError(404, 'GASTO_NO_ENCONTRADO', 'El gasto fijo indicado no existe en esta sucursal.');
@@ -167,7 +167,23 @@ operacionesRouter.patch('/:idSucursal/gastos/:idGasto', requireAuth, async (req,
     },
   });
 
-  res.status(200).json(serializeGasto(actualizado));
+  const serialized = serializeGasto(actualizado);
+  const periodosAfectados = Array.from(new Set([existente.periodo, serialized.periodo]));
+  for (const p of periodosAfectados) {
+    await publishDomainEvent({
+      topic: KAFKA_TOPICS.GASTO_REGISTRADO,
+      idOrganizacion: req.auth!.idOrganizacion,
+      idSucursal,
+      payload: {
+        accion: 'ACTUALIZADO',
+        idGasto: serialized.idGasto,
+        monto: serialized.monto,
+        periodo: p,
+      },
+    });
+  }
+
+  res.status(200).json(serialized);
 });
 
 operacionesRouter.delete('/:idSucursal/gastos/:idGasto', requireAuth, async (req, res) => {
@@ -175,12 +191,28 @@ operacionesRouter.delete('/:idSucursal/gastos/:idGasto', requireAuth, async (req
   const idGasto = positiveIdSchema.parse(req.params.idGasto);
   await assertSucursalAccess(req.auth!, idSucursal);
 
-  const deleted = await prisma.gastoFijo.deleteMany({
+  const existente = await prisma.gastoFijo.findFirst({
     where: { idGasto, idSucursal },
+    select: { idGasto: true, periodo: true },
   });
-  if (deleted.count === 0) {
+  if (!existente) {
     throw new HttpError(404, 'GASTO_NO_ENCONTRADO', 'El gasto fijo indicado no existe en esta sucursal.');
   }
+
+  await prisma.gastoFijo.deleteMany({
+    where: { idGasto, idSucursal },
+  });
+
+  await publishDomainEvent({
+    topic: KAFKA_TOPICS.GASTO_REGISTRADO,
+    idOrganizacion: req.auth!.idOrganizacion,
+    idSucursal,
+    payload: {
+      accion: 'ELIMINADO',
+      idGasto: existente.idGasto,
+      periodo: existente.periodo,
+    },
+  });
 
   res.status(204).send();
 });
