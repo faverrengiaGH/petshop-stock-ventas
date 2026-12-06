@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
+import { KAFKA_TOPICS, publishDomainEvent } from '../kafka/producer';
 import { HttpError } from '../lib/errors';
 import { assertSucursalAccess, requireAuth } from '../middlewares/auth';
 import { prisma } from '../prisma';
@@ -128,8 +129,19 @@ operacionesRouter.post('/:idSucursal/gastos', requireAuth, async (req, res) => {
     },
   });
 
-  // shortcut: publicar evento Kafka `gasto.registrado` en feat/back-kafka
-  res.status(201).json(serializeGasto(creado));
+  const serialized = serializeGasto(creado);
+  await publishDomainEvent({
+    topic: KAFKA_TOPICS.GASTO_REGISTRADO,
+    idOrganizacion: req.auth!.idOrganizacion,
+    idSucursal,
+    payload: {
+      idGasto: serialized.idGasto,
+      monto: serialized.monto,
+      periodo: serialized.periodo,
+    },
+  });
+
+  res.status(201).json(serialized);
 });
 
 operacionesRouter.patch('/:idSucursal/gastos/:idGasto', requireAuth, async (req, res) => {

@@ -6,6 +6,7 @@ import { env } from './env';
 import { HttpError } from './lib/errors';
 import { prisma } from './prisma';
 import { ajustesRouter } from './routes/ajustes.routes';
+import { alertasRouter } from './routes/alertas.routes';
 import { authRouter } from './routes/auth.routes';
 import { encargadosRouter } from './routes/encargados.routes';
 import { operacionesRouter } from './routes/operaciones.routes';
@@ -55,6 +56,7 @@ app.use('/api/v1/sucursales', sucursalVentasRouter);
 app.use('/api/v1/sucursales', operacionesRouter);
 app.use('/api/v1/sucursales', sucursalReportesRouter);
 app.use('/api/v1/admin', adminReportesRouter);
+app.use('/api/v1/admin', alertasRouter);
 app.use('/api/v1/encargados', encargadosRouter);
 
 app.use((_req, res) => {
