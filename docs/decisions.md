@@ -29,3 +29,12 @@
 - **Contexto:** El PDF original quedó desactualizado respecto a las nuevas definiciones de arquitectura y dominio, y el equipo trabaja dividido (Frontend / Backend).
 - **Decisión:** Mantener documentación estructurada en Markdown (`PRODUCT.md`, `docs/PROYECTO_COMPLETO.md`, `docs/decisions.md`) versionada en Git como fuente única de verdad.
 - **Consecuencia:** Cualquier cambio en reglas de negocio o contratos de API/eventos se versiona junto con el código mediante Pull Requests.
+
+## ADR-007: Seguridad JWT, Concurrencia FIFO, Huso Horario `UTC-3` e Idempotencia Kafka en el Backend
+- **Contexto:** Al implementar `services/api/` se debía garantizar revocación inmediata de usuarios/sucursales dados de baja (`CU-17`/`CU-19`), bloqueo temporal `RN-02-2` sin agregar infraestructura extra, consumo FIFO seguro bajo ventas simultáneas, cierres mensuales exactos para Argentina y tolerancia a reentregas *at-least-once* de Apache Kafka.
+- **Decisión:**
+  1. **Autenticación:** hash de contraseñas con `node:crypto` (`scrypt` + `timingSafeEqual`), JWT `HS256` explícito, `intentos_fallidos`/`bloqueado_hasta` en MySQL y verificación en vivo de cuenta/organización/sucursal activas en `requireAuth`.
+  2. **Concurrencia FIFO:** transacciones ACID en Prisma con `SELECT ... FOR UPDATE OF s` sobre `STOCK_SUCURSAL` (sin bloquear `PRODUCTO` entre sucursales) y `FOR UPDATE` sobre `LOTE` ordenados por `id_producto ASC` y `(fecha_ingreso ASC, id_lote ASC)`, con aritmética exacta en `Prisma.Decimal`.
+  3. **Huso horario:** cortes de día y mes centralizados en `src/lib/dates.ts` con desplazamiento fijo `UTC-3` (Argentina, sin horario de verano).
+  4. **Alertas Kafka idempotentes:** tabla `ALERTA` con `clave_unica` (`UNIQUE`) actualizada mediante `upsert` desde el consumer (`STOCK_BAJO` y `RENTABILIDAD_NEGATIVA`), consumiendo los eventos tras el commit ACID de MySQL.
+- **Consecuencias / Trade-offs:** Cero dependencias nativas C++ y sin Redis adicional; prevención verificada de sobreventa y *deadlocks* en 31 pruebas automatizadas contra MySQL y Kafka reales. Como trade-off conocido, `requireAuth` realiza 1 lectura liviana por clave primaria en cada petición y la publicación directa post-commit a Kafka prioriza disponibilidad del mostrador (documentado con `shortcut:` para evolucionar a patrón *Transactional Outbox* antes de producción).
