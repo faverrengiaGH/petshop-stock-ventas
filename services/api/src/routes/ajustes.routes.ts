@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
+import { KAFKA_TOPICS, publishDomainEvent } from '../kafka/producer';
 import { HttpError } from '../lib/errors';
 import { assertSucursalAccess, requireAuth } from '../middlewares/auth';
 import { prisma } from '../prisma';
@@ -179,6 +180,18 @@ ajustesRouter.post('/:idSucursal/ajustes', requireAuth, async (req, res) => {
     };
   });
 
-  // shortcut: publicar evento Kafka `stock.ajustado` en feat/back-kafka
+  await publishDomainEvent({
+    topic: KAFKA_TOPICS.STOCK_AJUSTADO,
+    idOrganizacion: auth.idOrganizacion,
+    idSucursal,
+    payload: {
+      idAjuste: ajuste.idAjuste,
+      idProducto: ajuste.idProducto,
+      idLote: ajuste.idLote,
+      tipo: ajuste.tipo,
+      cantidadKg: ajuste.cantidadKg,
+    },
+  });
+
   res.status(201).json(ajuste);
 });
