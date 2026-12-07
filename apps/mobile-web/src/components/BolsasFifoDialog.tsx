@@ -43,8 +43,8 @@ export function BolsasFifoDialog({ visible, producto, lotes, onDismiss }: Props)
           </Text>
           <IconButton
             icon="close"
-            size={22}
-            iconColor={COLORS.text}
+            size={20}
+            iconColor={COLORS.primary}
             accessibilityLabel="Cerrar"
             onPress={onDismiss}
             style={styles.closeBtn}
@@ -142,10 +142,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: SPACING.xl,
-    paddingRight: SPACING.sm,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.xs,
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
   },
   headerTitle: {
     color: COLORS.text,
@@ -154,6 +156,10 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     margin: 0,
+    backgroundColor: COLORS.accent,
+    borderWidth: 1,
+    borderColor: COLORS.secondary,
+    borderRadius: RADIUS.control,
   },
   scrollArea: {
     maxHeight: 460,
@@ -163,7 +169,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     gap: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingTop: SPACING.lg,
     paddingBottom: SPACING.md,
   },
   summaryBox: {
