@@ -21,15 +21,15 @@ import { ApiError, USE_MOCKS } from '../../src/services/apiClient';
 import { COLORS, NEUMORPHIC, SPACING } from '../../src/theme/theme';
 
 const FABRIC_NOISE_SVG =
-  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='matrix' values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -11'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.55'/></svg>\")";
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='matrix' values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -12'/></filter><rect width='128' height='128' filter='url(%23n)' opacity='0.7'/></svg>\")";
 
 const SHIMMER_SPARKLES = [
-  { top: 28, left: 42, size: 3, opacity: 0.55 },
-  { top: 54, left: 96, size: 2, opacity: 0.45 },
-  { top: 78, left: 28, size: 2.5, opacity: 0.5 },
-  { top: 96, left: 122, size: 3, opacity: 0.42 },
-  { top: 128, left: 68, size: 2, opacity: 0.48 },
-  { top: 44, left: 158, size: 2.5, opacity: 0.38 },
+  { top: 48, right: 32, size: 3, opacity: 0.65 },
+  { top: 82, right: 54, size: 2.5, opacity: 0.55 },
+  { top: 118, right: 24, size: 3, opacity: 0.6 },
+  { top: 152, right: 68, size: 2, opacity: 0.5 },
+  { top: 186, right: 38, size: 2.5, opacity: 0.55 },
+  { top: 218, right: 82, size: 2, opacity: 0.45 },
 ] as const;
 
 export default function LoginScreen() {
@@ -120,10 +120,18 @@ export default function LoginScreen() {
   return (
     <View style={styles.root}>
       <LinearGradient
-        colors={['#258E83', COLORS.primary, '#144B46', '#0E2D2B']}
-        locations={[0, 0.32, 0.68, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        colors={['#041514', '#082523', '#0E3F3B', '#17645E']}
+        locations={[0, 0.38, 0.72, 1]}
+        start={{ x: 0.1, y: 0.05 }}
+        end={{ x: 0.95, y: 0.95 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(38, 152, 138, 0.30)', 'rgba(10, 41, 39, 0)']}
+        locations={[0, 0.55]}
+        start={{ x: 0, y: 0.9 }}
+        end={{ x: 0.55, y: 0.35 }}
         style={StyleSheet.absoluteFill}
       />
       <Animated.View
@@ -141,13 +149,14 @@ export default function LoginScreen() {
       >
         <LinearGradient
           colors={[
-            'rgba(196, 246, 236, 0.58)',
-            'rgba(122, 212, 198, 0.34)',
-            'rgba(23, 100, 94, 0)',
+            'rgba(8, 37, 35, 0)',
+            'rgba(22, 120, 110, 0.58)',
+            'rgba(66, 198, 182, 0.85)',
+            'rgba(196, 250, 242, 0.95)',
           ]}
-          locations={[0, 0.42, 0.85]}
-          start={{ x: 0.15, y: 0.05 }}
-          end={{ x: 0.85, y: 0.9 }}
+          locations={[0.32, 0.58, 0.80, 1]}
+          start={{ x: 0.25, y: 0.15 }}
+          end={{ x: 1, y: 0.65 }}
           style={styles.glowGradient}
         />
         {Platform.OS === 'web' ? (
@@ -160,13 +169,13 @@ export default function LoginScreen() {
                 bottom: 0,
                 left: 0,
                 backgroundImage: FABRIC_NOISE_SVG,
-                backgroundSize: '140px 140px',
+                backgroundSize: '128px 128px',
                 mixBlendMode: 'overlay',
-                opacity: 0.42,
+                opacity: 0.65,
                 maskImage:
-                  'radial-gradient(ellipse at 26% 18%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 42%, transparent 76%)',
+                  'radial-gradient(ellipse at 86% 42%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 36%, transparent 72%)',
                 WebkitMaskImage:
-                  'radial-gradient(ellipse at 26% 18%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 42%, transparent 76%)',
+                  'radial-gradient(ellipse at 86% 42%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 36%, transparent 72%)',
               } as object
             }
           />
@@ -177,7 +186,7 @@ export default function LoginScreen() {
             style={{
               position: 'absolute',
               top: sp.top + 96,
-              left: sp.left + 84,
+              right: sp.right + 84,
               width: sp.size,
               height: sp.size,
               borderRadius: sp.size,
