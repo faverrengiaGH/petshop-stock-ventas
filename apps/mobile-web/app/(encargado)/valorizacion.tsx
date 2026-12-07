@@ -30,6 +30,12 @@ export default function ValorizacionFifoScreen() {
       });
   }, [stock, lotes, idSucursal]);
 
+  const totales = useMemo(() => {
+    const valorTotal = resumen.reduce((acc, r) => acc + r.valorTotal, 0);
+    const kgTotal = resumen.reduce((acc, r) => acc + r.totalKg, 0);
+    return { valorTotal, kgTotal };
+  }, [resumen]);
+
   return (
     <ScreenBackground variant="light">
       <FadedScrollView variant="light" contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}>
@@ -38,6 +44,20 @@ export default function ValorizacionFifoScreen() {
           Volver
         </Button>
       </View>
+
+      <Card mode="outlined" style={styles.totalCard}>
+        <Card.Content style={styles.totalContent}>
+          <Text variant="labelLarge" style={styles.totalLabel}>
+            Valorización FIFO total del stock
+          </Text>
+          <Text variant="headlineMedium" style={[styles.totalValue, styles.tabular]}>
+            ${Math.round(totales.valorTotal).toLocaleString('es-AR')}
+          </Text>
+          <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+            {totales.kgTotal.toFixed(2)} kg en {resumen.length} productos con saldo activo
+          </Text>
+        </Card.Content>
+      </Card>
 
       {resumen.map(({ producto, activeLotes, totalKg, valorTotal, costoPromKg }) => (
         <Card key={producto.idProducto} mode="outlined" style={styles.card}>
@@ -69,6 +89,14 @@ const styles = StyleSheet.create({
   backBtn: { backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
   btn: { minHeight: 48 },
   card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
+  totalCard: {
+    backgroundColor: COLORS.accent,
+    ...NEUMORPHIC.card,
+    borderColor: COLORS.secondary,
+  },
+  totalContent: { gap: 4 },
+  totalLabel: { color: COLORS.primary, fontWeight: '700' },
+  totalValue: { color: COLORS.text, fontWeight: '700' },
   content: { gap: 8 },
   title: { color: COLORS.text, fontWeight: '700' },
   highlight: { color: COLORS.primary, fontWeight: '700' },
