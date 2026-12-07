@@ -45,14 +45,14 @@ export default function EncargadosScreen() {
     setDialogOpen(true);
   }
 
-  function handleSave() {
+  async function handleSave() {
     setErr(null);
     try {
       if (editing) {
-        editarEncargado(editing.idUsuario, nombre, email, idSucursal, password || undefined);
+        await editarEncargado(editing.idUsuario, nombre, email, idSucursal, password || undefined);
         setSnack('Encargado actualizado.');
       } else {
-        crearEncargado(nombre, email, password, idSucursal);
+        await crearEncargado(nombre, email, password, idSucursal);
         setSnack('Cuenta de encargado creada.');
       }
       setDialogOpen(false);

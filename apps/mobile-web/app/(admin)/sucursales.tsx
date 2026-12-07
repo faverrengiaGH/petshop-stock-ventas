@@ -41,14 +41,14 @@ export default function SucursalesScreen() {
     setDialogOpen(true);
   }
 
-  function handleSave() {
+  async function handleSave() {
     setErr(null);
     try {
       if (editing) {
-        editarSucursal(editing.idSucursal, nombre, direccion);
+        await editarSucursal(editing.idSucursal, nombre, direccion);
         setSnack('Sucursal actualizada.');
       } else {
-        crearSucursal(nombre, direccion);
+        await crearSucursal(nombre, direccion);
         setSnack('Sucursal registrada.');
       }
       setDialogOpen(false);

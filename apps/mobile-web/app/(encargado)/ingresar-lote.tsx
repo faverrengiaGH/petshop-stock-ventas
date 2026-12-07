@@ -49,14 +49,14 @@ export default function IngresarLoteScreen() {
         : costoNum
       : 0;
 
-  function handleSave() {
+  async function handleSave() {
     setError(null);
     if (!prod) {
       setError('Seleccioná un producto.');
       return;
     }
     try {
-      ingresarLote({
+      await ingresarLote({
         idSucursal,
         idProducto: prod.idProducto,
         unidadIngreso: unidad,
