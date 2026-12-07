@@ -74,6 +74,7 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ### Catálogo de Productos de la Organización
 - `GET /productos` → catálogo base (`idProducto`, `nombre`, `marca`, `categoria`, `pesoBolsaKg`).
 - `POST /productos` → `{ "nombre": string, "marca": string, "categoria": string, "pesoBolsaKg": number }` → `201`.
+- `PATCH /productos/:idProducto` *(exclusivo `ADMINISTRADOR`)* → `{ "nombre"?: string, "marca"?: string, "categoria"?: string, "pesoBolsaKg"?: number }` → `200`. Normaliza `marca` y `categoria` case-insensitive dentro de la organización.
 
 ### Stock y Precios en Sucursal
 - `GET /sucursales/:idSucursal/stock?q=&categoria=&estado=normal|bajo|inactivo` (`CU-05`)
