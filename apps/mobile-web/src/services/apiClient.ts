@@ -113,6 +113,11 @@ export const api = {
     token: string,
     body: { nombre: string; marca: string; categoria: string; pesoBolsaKg: number },
   ) => apiFetch<ProductoCatalogo>('/productos', { method: 'POST', token, body }),
+  updateProducto: (
+    token: string,
+    idProducto: number,
+    body: { nombre?: string; marca?: string; categoria?: string; pesoBolsaKg?: number },
+  ) => apiFetch<ProductoCatalogo>(`/productos/${idProducto}`, { method: 'PATCH', token, body }),
 
   // Sucursales (admin)
   listSucursales: (token: string) => apiFetch<SucursalResumen[]>('/sucursales', { token }),
