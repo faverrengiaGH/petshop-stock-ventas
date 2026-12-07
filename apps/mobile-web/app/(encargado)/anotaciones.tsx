@@ -48,10 +48,10 @@ export default function AnotacionesScreen() {
     [contactos, idSucursal],
   );
 
-  function handleAddNote() {
+  async function handleAddNote() {
     setError(null);
     try {
-      crearAnotacion(idSucursal, usuario?.nombre ?? 'Encargado', contenido);
+      await crearAnotacion(idSucursal, usuario?.nombre ?? 'Encargado', contenido);
       setContenido('');
       setSnack('Nota guardada.');
     } catch (e) {
@@ -59,10 +59,10 @@ export default function AnotacionesScreen() {
     }
   }
 
-  function handleSaveEdit(id: number) {
+  async function handleSaveEdit(id: number) {
     setError(null);
     try {
-      editarAnotacion(id, editingText);
+      await editarAnotacion(id, editingText);
       setEditingId(null);
       setEditingText('');
       setSnack('Nota actualizada.');
@@ -71,10 +71,10 @@ export default function AnotacionesScreen() {
     }
   }
 
-  function handleAddContact() {
+  async function handleAddContact() {
     setError(null);
     try {
-      crearContacto(idSucursal, cNombre, cTelefono, cDetalle);
+      await crearContacto(idSucursal, cNombre, cTelefono, cDetalle);
       setCNombre('');
       setCTelefono('');
       setCDetalle('');

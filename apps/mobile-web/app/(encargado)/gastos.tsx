@@ -29,11 +29,11 @@ export default function GastosFijosScreen() {
 
   const lista = useMemo(() => gastos.filter((g) => g.idSucursal === idSucursal), [gastos, idSucursal]);
 
-  function handleAdd() {
+  async function handleAdd() {
     setError(null);
     const val = Number(monto.replace(',', '.'));
     try {
-      registrarGasto(idSucursal, descripcion, val, periodo);
+      await registrarGasto(idSucursal, descripcion, val, periodo);
       setDescripcion('');
       setMonto('');
       setSnack('Gasto fijo registrado.');
@@ -50,12 +50,12 @@ export default function GastosFijosScreen() {
     setEditErr(null);
   }
 
-  function handleSaveEdit() {
+  async function handleSaveEdit() {
     if (!editing) return;
     setEditErr(null);
     const val = Number(editMonto.replace(',', '.'));
     try {
-      editarGasto(editing.idGasto, editDesc, val, editPeriodo);
+      await editarGasto(editing.idGasto, editDesc, val, editPeriodo);
       setEditing(null);
       setSnack('Gasto fijo actualizado.');
     } catch (e) {

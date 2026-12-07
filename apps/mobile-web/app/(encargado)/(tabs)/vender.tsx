@@ -179,7 +179,7 @@ export default function VenderScreen() {
   );
   const hasTerminarBolsa = useMemo(() => cart.some((c) => c.terminarBolsa), [cart]);
 
-  function confirmarVenta() {
+  async function confirmarVenta() {
     if (cart.length === 0) return;
     const items: VentaItemInput[] = cart.map((c) => ({
       idProducto: c.producto.idProducto,
@@ -189,7 +189,7 @@ export default function VenderScreen() {
       terminarBolsa: c.terminarBolsa,
     }));
     try {
-      const venta = registrarVenta(idSucursal, usuario?.nombre ?? 'Encargado', items);
+      const venta = await registrarVenta(idSucursal, usuario?.nombre ?? 'Encargado', items);
       setCart([]);
       setSnackMsg(
         hasTerminarBolsa

@@ -65,7 +65,7 @@ export default function ProductoDetalleScreen() {
       ? (((equivKgPromo - ultimoCostoKg) / ultimoCostoKg) * 100).toFixed(1)
       : null;
 
-  function handleSave() {
+  async function handleSave() {
     setError(null);
     if (pBolsaNum == null && pKgNum == null) {
       setError('Debe existir al menos un precio (por bolsa o por kg).');
@@ -76,7 +76,7 @@ export default function ProductoDetalleScreen() {
       return;
     }
     try {
-      actualizarPrecios({
+      await actualizarPrecios({
         idSucursal,
         idProducto,
         precioVentaBolsa: pBolsaNum,
@@ -90,10 +90,14 @@ export default function ProductoDetalleScreen() {
     }
   }
 
-  function handleToggleActivo() {
+  async function handleToggleActivo() {
     if (!prod) return;
-    toggleActivoProducto(idSucursal, idProducto, !prod.activo);
-    setSnack(prod.activo ? 'Producto dado de baja en esta sucursal.' : 'Producto reactivado.');
+    try {
+      await toggleActivoProducto(idSucursal, idProducto, !prod.activo);
+      setSnack(prod.activo ? 'Producto dado de baja en esta sucursal.' : 'Producto reactivado.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo actualizar el estado del producto.');
+    }
   }
 
   return (

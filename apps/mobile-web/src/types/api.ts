@@ -124,3 +124,96 @@ export interface AlertaActiva {
   tipo: 'STOCK_BAJO' | 'RENTABILIDAD_NEGATIVA';
   mensaje: string;
 }
+
+export interface ProductoCatalogo {
+  idProducto: number;
+  nombre: string;
+  marca: string;
+  categoria: string;
+  pesoBolsaKg: number;
+}
+
+export interface StockDetailItem extends StockSucursalItem {
+  ultimoPrecioCompraKg: number | null;
+  costoFifoKg: number | null;
+  margenPorcentaje: number | null;
+}
+
+export interface ValorizacionProducto {
+  idProducto: number;
+  nombre: string;
+  marca: string;
+  categoria: string;
+  pesoBolsaKg: number;
+  cantidadDisponibleKg: number;
+  costoPromedioKg: number;
+  valorTotalStock: number;
+  lotes: Omit<LoteItem, 'idSucursal' | 'idProducto'>[];
+}
+
+export interface RemanenteBolsaResponse {
+  idLote: number;
+  cantidadRestanteLoteKg: number;
+  cantidadSugeridaKg: number;
+}
+
+export interface ReporteProductoMetric {
+  idProducto: number;
+  nombre: string;
+  cantidadKg: number;
+  monto: number;
+  descuentoPromocion: number;
+}
+
+export interface ReporteMensual {
+  idSucursal: number;
+  periodo: string;
+  cantidadVentas: number;
+  totalFacturado: number;
+  totalDescuentosPromocion: number;
+  costoFifoTotal: number;
+  gananciaBrutaFifo: number;
+  totalMermas: number;
+  totalGastosFijos: number;
+  rentabilidadNeta: number;
+  topProductosPorCantidad: ReporteProductoMetric[];
+  topProductosPorMonto: ReporteProductoMetric[];
+  comparativoMesAnterior: {
+    periodoAnterior: string;
+    totalFacturadoAnterior: number;
+    rentabilidadNetaAnterior: number;
+    variacionFacturadoPorcentaje: number | null;
+  };
+}
+
+export interface ReporteConsolidado {
+  periodo: string;
+  ventasPorSucursal: {
+    idSucursal: number;
+    nombre: string;
+    cantidadVentas: number;
+    totalVentas: number;
+    totalDescuentosPromocion: number;
+  }[];
+  totalVentas: number;
+  totalDescuentosPromocion: number;
+  topProductosPorCantidad: (ReporteProductoMetric & {
+    desgloseSucursales: { idSucursal: number; nombre: string; cantidadKg: number; monto: number }[];
+  })[];
+  topProductosPorMonto: (ReporteProductoMetric & {
+    desgloseSucursales: { idSucursal: number; nombre: string; cantidadKg: number; monto: number }[];
+  })[];
+  gastosPorSucursal: { idSucursal: number; nombre: string; totalGastos: number }[];
+  totalGastos: number;
+  totalMermas: number;
+  rentabilidadNetaPorSucursal: {
+    idSucursal: number;
+    nombre: string;
+    gananciaBrutaFifo: number;
+    totalMermas: number;
+    totalGastos: number;
+    rentabilidadNeta: number;
+    alertaNegativa: boolean;
+  }[];
+  rentabilidadNetaTotal: number;
+}
