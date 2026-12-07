@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Searchbar, Snackbar, Text } from 'react-native-paper';
+import { BolsasFifoDialog } from '../../../src/components/BolsasFifoDialog';
 import { FadedScrollView } from '../../../src/components/FadedScrollView';
 import { NuevoProductoDialog } from '../../../src/components/NuevoProductoDialog';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
@@ -12,6 +13,7 @@ import { useAuth } from '../../../src/context/AuthContext';
 import { useStore } from '../../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
 import { COLORS, getPageScrollStyle, LAYOUT, NEUMORPHIC, RADIUS, SPACING } from '../../../src/theme/theme';
+import type { StockSucursalItem } from '../../../src/types/api';
 
 type Filtro = 'TODOS' | 'BAJO' | 'INACTIVOS';
 
@@ -32,6 +34,7 @@ export default function StockScreen() {
   const [query, setQuery] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
   const [dialogVisible, setDialogVisible] = useState(false);
+  const [bolsasProd, setBolsasProd] = useState<StockSucursalItem | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
 
   const items = useMemo(() => {
@@ -154,15 +157,26 @@ export default function StockScreen() {
                       <StatusBadge estado={prod.estadoStock} />
                     </View>
                   </View>
-                  <Button
-                    mode="outlined"
-                    icon="pencil-outline"
-                    onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
-                    contentStyle={styles.cardActionContent}
-                    style={styles.cardActionBtn}
-                  >
-                    Editar
-                  </Button>
+                  <View style={[styles.cardActionsCol, isLargeFont && styles.cardActionsRow]}>
+                    <Button
+                      mode="outlined"
+                      icon="package-variant-closed"
+                      onPress={() => setBolsasProd(prod)}
+                      contentStyle={styles.cardActionContent}
+                      style={styles.cardActionBtn}
+                    >
+                      Ver bolsas
+                    </Button>
+                    <Button
+                      mode="outlined"
+                      icon="pencil-outline"
+                      onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
+                      contentStyle={styles.cardActionContent}
+                      style={styles.cardActionBtn}
+                    >
+                      Editar
+                    </Button>
+                  </View>
                 </View>
               </Card.Content>
             </Card>
@@ -202,6 +216,13 @@ export default function StockScreen() {
         />
       </View>
       </KeyboardAvoidingView>
+
+      <BolsasFifoDialog
+        visible={bolsasProd != null}
+        producto={bolsasProd}
+        lotes={lotes}
+        onDismiss={() => setBolsasProd(null)}
+      />
 
       <NuevoProductoDialog
         visible={dialogVisible}
@@ -268,6 +289,8 @@ const styles = StyleSheet.create({
   prodInfoCol: { gap: 4 },
   prodTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   badgeWrap: { alignSelf: 'flex-start', marginTop: 4 },
+  cardActionsCol: { gap: SPACING.xs, alignItems: 'stretch' },
+  cardActionsRow: { flexDirection: 'row', flexWrap: 'wrap' },
   cardActionBtn: { borderRadius: RADIUS.control, borderColor: COLORS.primary },
   cardActionContent: { minHeight: 40, paddingHorizontal: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
