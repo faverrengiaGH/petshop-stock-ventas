@@ -89,6 +89,13 @@ interface StoreContextValue {
     precioVentaKg: number | null;
     stockMinimoKg: number;
   }) => Promise<StockSucursalItem>;
+  editarProducto: (params: {
+    idProducto: number;
+    nombre: string;
+    marca: string;
+    categoria: string;
+    pesoBolsaKg: number;
+  }) => Promise<void>;
   actualizarPrecios: (params: {
     idSucursal: number;
     idProducto: number;
@@ -693,6 +700,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return nuevo;
   }
 
+  async function editarProducto(params: {
+    idProducto: number;
+    nombre: string;
+    marca: string;
+    categoria: string;
+    pesoBolsaKg: number;
+  }) {
+    if (!USE_MOCKS && token) {
+      const updated = await api.updateProducto(token, params.idProducto, {
+        nombre: params.nombre.trim(),
+        marca: params.marca.trim(),
+        categoria: params.categoria.trim(),
+        pesoBolsaKg: params.pesoBolsaKg,
+      });
+      setStock((prev) =>
+        prev.map((s) =>
+          s.idProducto === params.idProducto
+            ? {
+                ...s,
+                nombre: updated.nombre,
+                marca: updated.marca,
+                categoria: updated.categoria,
+                pesoBolsaKg: updated.pesoBolsaKg,
+                bolsasEquivalentes: Number(
+                  (s.cantidadDisponibleKg / updated.pesoBolsaKg).toFixed(2),
+                ),
+              }
+            : s,
+        ),
+      );
+      syncCatalogMetadata([updated]);
+      return;
+    }
+
+    const marcaNorm = registrarMarca(params.marca);
+    const catNorm = registrarCategoria(params.categoria);
+    setStock((prev) =>
+      prev.map((s) =>
+        s.idProducto === params.idProducto
+          ? {
+              ...s,
+              nombre: params.nombre.trim(),
+              marca: marcaNorm || params.marca.trim(),
+              categoria: catNorm || params.categoria.trim(),
+              pesoBolsaKg: params.pesoBolsaKg,
+              bolsasEquivalentes: Number(
+                (s.cantidadDisponibleKg / params.pesoBolsaKg).toFixed(2),
+              ),
+            }
+          : s,
+      ),
+    );
+  }
+
   async function actualizarPrecios(params: {
     idSucursal: number;
     idProducto: number;
@@ -1108,6 +1169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         obtenerRemanenteBolsa,
         ingresarLote,
         crearProductoEnSucursal,
+        editarProducto,
         actualizarPrecios,
         crearContacto,
         eliminarContacto,
