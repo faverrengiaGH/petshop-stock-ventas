@@ -1,15 +1,58 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandLogo } from '../../../src/components/BrandLogo';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useStore } from '../../../src/context/StoreContext';
-import { COLORS } from '../../../src/theme/theme';
+import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
+import { COLORS, LAYOUT, NEUMORPHIC, SPACING } from '../../../src/theme/theme';
+
+/** Cambiar a false para volver al diseño anterior de botones apilados */
+const USE_GRID_ACTIONS = true;
+
+interface GridTileProps {
+  label: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  onPress: () => void;
+  highlighted?: boolean;
+}
+
+function ActionGridTile({ label, icon, onPress, highlighted = false }: GridTileProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.gridTile,
+        highlighted ? styles.gridTilePrimary : styles.gridTileSecondary,
+        pressed && NEUMORPHIC.tilePressed,
+      ]}
+    >
+      <MaterialCommunityIcons
+        name={icon}
+        size={highlighted ? 36 : 30}
+        color={highlighted ? '#0F3D39' : COLORS.text}
+      />
+      <Text
+        variant="titleMedium"
+        style={[styles.tileLabel, highlighted && styles.tileLabelPrimary]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 export default function InicioScreen() {
   const { usuario } = useAuth();
   const { anotaciones } = useStore();
+  const { isWideScreen, isLargeFont } = useDeviceFontScale();
+  const insets = useSafeAreaInsets();
   const idSucursal = usuario?.idSucursal ?? 1;
 
   const notas = useMemo(
@@ -22,7 +65,21 @@ export default function InicioScreen() {
 
   return (
     <ScreenBackground>
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          {
+            paddingTop: isWideScreen ? SPACING.xl : SPACING.lg,
+            paddingBottom: Math.max(insets.bottom, 0) + SPACING.xxl,
+          },
+          isWideScreen && styles.containerWide,
+        ]}
+      >
+        {/* Logo compacto arriba para identidad y respiro respecto al notch */}
+        <View style={styles.logoHeader}>
+          <BrandLogo variant="compact" />
+        </View>
+
         {/* Cuadro de anotaciones arriba con scroll interno propio */}
         <Card mode="outlined" style={styles.notesCard}>
           <View style={styles.notesHeader}>
@@ -59,53 +116,83 @@ export default function InicioScreen() {
           </ScrollView>
         </Card>
 
-        {/* Botones fijos siempre abajo */}
-        <View style={styles.actionsBox}>
-          <Button
-            mode="contained"
-            icon="cart-outline"
-            onPress={() => router.push('/(encargado)/(tabs)/vender')}
-            buttonColor={COLORS.accent}
-            textColor={COLORS.text}
-            contentStyle={styles.primaryContent}
-            labelStyle={styles.primaryLabel}
-          >
-            Vender
-          </Button>
+        {USE_GRID_ACTIONS ? (
+          <View style={styles.gridBox}>
+            <View style={[styles.gridRow, isLargeFont && styles.gridRowStacked]}>
+              <ActionGridTile
+                label="Registrar Nuevo Stock"
+                icon="plus-box-outline"
+                onPress={() => router.push('/(encargado)/ingresar-lote')}
+              />
+              <ActionGridTile
+                label="Vender"
+                icon="cart-outline"
+                highlighted
+                onPress={() => router.push('/(encargado)/(tabs)/vender')}
+              />
+            </View>
+            <View style={[styles.gridRow, isLargeFont && styles.gridRowStacked]}>
+              <ActionGridTile
+                label="Editar Stock"
+                icon="package-variant-closed"
+                onPress={() => router.push('/(encargado)/(tabs)/stock')}
+              />
+              <ActionGridTile
+                label="Cuenta y Operaciones"
+                icon="account-cog-outline"
+                onPress={() => router.push('/(encargado)/(tabs)/mas')}
+              />
+            </View>
+          </View>
+        ) : (
+          /* Layout anterior guardado para revertir si hace falta */
+          <View style={styles.actionsBox}>
+            <Button
+              mode="contained"
+              icon="cart-outline"
+              onPress={() => router.push('/(encargado)/(tabs)/vender')}
+              buttonColor={COLORS.accent}
+              textColor={COLORS.text}
+              contentStyle={styles.primaryContent}
+              labelStyle={styles.primaryLabel}
+            >
+              Vender
+            </Button>
 
-          <Button
-            mode="outlined"
-            icon="plus-box-outline"
-            onPress={() => router.push('/(encargado)/ingresar-lote')}
-            contentStyle={styles.secondaryContent}
-            style={styles.secondaryBtn}
-            textColor={COLORS.text}
-          >
-            Registrar Nuevo Stock
-          </Button>
+            <Button
+              mode="outlined"
+              icon="plus-box-outline"
+              onPress={() => router.push('/(encargado)/ingresar-lote')}
+              contentStyle={styles.secondaryContent}
+              style={styles.secondaryBtn}
+              textColor={COLORS.text}
+            >
+              Registrar Nuevo Stock
+            </Button>
 
-          <Button
-            mode="outlined"
-            icon="package-variant-closed"
-            onPress={() => router.push('/(encargado)/(tabs)/stock')}
-            contentStyle={styles.secondaryContent}
-            style={styles.secondaryBtn}
-            textColor={COLORS.text}
-          >
-            Editar Stock
-          </Button>
+            <Button
+              mode="outlined"
+              icon="package-variant-closed"
+              onPress={() => router.push('/(encargado)/(tabs)/stock')}
+              contentStyle={styles.secondaryContent}
+              style={styles.secondaryBtn}
+              textColor={COLORS.text}
+            >
+              Editar Stock
+            </Button>
 
-          <Button
-            mode="outlined"
-            icon="account-cog-outline"
-            onPress={() => router.push('/(encargado)/(tabs)/mas')}
-            contentStyle={styles.secondaryContent}
-            style={styles.secondaryBtn}
-            textColor={COLORS.text}
-          >
-            Cuenta y Operaciones
-          </Button>
-        </View>
+            <Button
+              mode="outlined"
+              icon="account-cog-outline"
+              onPress={() => router.push('/(encargado)/(tabs)/mas')}
+              contentStyle={styles.secondaryContent}
+              style={styles.secondaryBtn}
+              textColor={COLORS.text}
+            >
+              Cuenta y Operaciones
+            </Button>
+          </View>
+        )}
       </View>
     </ScreenBackground>
   );
@@ -114,33 +201,97 @@ export default function InicioScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
-    gap: 14,
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.lg,
     justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: LAYOUT.encargadoMaxWidth,
+    alignSelf: 'center',
+  },
+  containerWide: {
+    paddingHorizontal: SPACING.xl,
+    gap: 20,
+  },
+  logoHeader: {
+    paddingTop: SPACING.xs,
+    paddingBottom: SPACING.xs,
   },
   notesCard: {
     flex: 1,
     minHeight: 160,
     backgroundColor: COLORS.surface,
-    borderColor: COLORS.borderSubtle,
     overflow: 'hidden',
+    ...NEUMORPHIC.card,
   },
   notesHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
   },
   notesScroll: {
     flex: 1,
   },
   notesContent: {
-    padding: 14,
-    gap: 10,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  gridBox: {
+    gap: SPACING.md,
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  gridRowStacked: {
+    flexDirection: 'column',
+  },
+  gridTile: {
+    flex: 1,
+    minHeight: 118,
+    padding: SPACING.lg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  gridTileSecondary: {
+    backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.tile,
+  },
+  gridTilePrimary: {
+    backgroundColor: '#CFE9E4',
+    ...NEUMORPHIC.tilePrimary,
+    borderWidth: 2,
+    borderColor: COLORS.secondary,
+  },
+  tileIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileIconWrapPrimary: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.secondary,
+  },
+  tileLabel: {
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '700',
+    lineHeight: 21,
+    textAlign: 'center',
+  },
+  tileLabelPrimary: {
+    color: '#0F3D39',
+    fontSize: 19,
+    lineHeight: 24,
   },
   actionsBox: {
-    gap: 10,
+    gap: SPACING.md,
   },
   primaryContent: {
     minHeight: 56,

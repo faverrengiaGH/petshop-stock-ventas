@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Dialog, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
+import { FadedScrollView } from '../../src/components/FadedScrollView';
 import { StatusBadge } from '../../src/components/StatusBadge';
 import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../src/theme/theme';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 import type { SucursalResumen } from '../../src/types/api';
 
 export default function SucursalesScreen() {
   const { sucursales, stock, ventas, crearSucursal, editarSucursal, bajaSucursal, actualizarPrecios } = useStore();
-  const { isLargeFont } = useDeviceFontScale();
+  const { isLargeFont, isWideScreen } = useDeviceFontScale();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SucursalResumen | null>(null);
@@ -61,7 +62,7 @@ export default function SucursalesScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <FadedScrollView variant="light" contentContainerStyle={getPageScrollStyle(isWideScreen, 'admin')}>
         <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
           <Text variant="titleLarge" style={styles.title}>
             Sucursales ({sucursales.length})
@@ -123,7 +124,7 @@ export default function SucursalesScreen() {
                       branchStock.map((p) => (
                         <View key={p.idProducto} style={styles.branchProdRow}>
                           <Text variant="bodyMedium" style={[styles.tabular, styles.flex1]}>
-                            • {p.nombre} ({p.pesoBolsaKg} kg): {p.cantidadDisponibleKg.toFixed(2)} kg · Bolsa $
+                            • {p.nombre} ({`${p.pesoBolsaKg}\u00A0kg`}): {p.cantidadDisponibleKg.toFixed(2)} kg · Bolsa $
                             {p.precioVentaBolsa?.toLocaleString('es-AR') ?? '-'}
                             {p.promocionPorcentaje ? ` (-${p.promocionPorcentaje}%)` : ''}
                           </Text>
@@ -148,7 +149,7 @@ export default function SucursalesScreen() {
             </Card>
           );
         })}
-      </ScrollView>
+      </FadedScrollView>
 
       <Portal>
         <Dialog visible={dialogOpen} onDismiss={() => setDialogOpen(false)} style={styles.dialog}>
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },
   btn: { minHeight: 48 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
   actionsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   stockBox: { backgroundColor: COLORS.background, padding: 10, borderRadius: 6, gap: 6 },

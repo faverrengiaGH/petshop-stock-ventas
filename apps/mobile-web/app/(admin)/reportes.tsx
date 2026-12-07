@@ -3,10 +3,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, Divider, Text } from 'react-native-paper';
 import { PeriodoPicker } from '../../src/components/PeriodoPicker';
 import { useStore } from '../../src/context/StoreContext';
-import { COLORS } from '../../src/theme/theme';
+import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 
 export default function ReportesConsolidadosScreen() {
   const { sucursales, ventas, gastos, ajustes } = useStore();
+  const { isWideScreen } = useDeviceFontScale();
   const [periodo, setPeriodo] = useState('2026-12');
 
   const data = useMemo(() => {
@@ -39,7 +41,13 @@ export default function ReportesConsolidadosScreen() {
   }, [sucursales, ventas, gastos, ajustes, periodo]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={getPageScrollStyle(isWideScreen, 'admin')}
+    >
+      <Text variant="headlineSmall" style={styles.pageTitle}>
+        Reportes Consolidados
+      </Text>
       <PeriodoPicker value={periodo} onChange={setPeriodo} label="Período consolidado" />
 
       <Card mode="outlined" style={styles.card}>
@@ -93,8 +101,9 @@ export default function ReportesConsolidadosScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 16, gap: 12, paddingBottom: 28 },
+  pageTitle: { color: COLORS.text, fontWeight: '700' },
   input: { backgroundColor: COLORS.surface },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },

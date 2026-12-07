@@ -5,14 +5,17 @@ import { Chip, Button, Card, Snackbar, Text, TextInput } from 'react-native-pape
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
 import { StatusBadge } from '../../../src/components/StatusBadge';
 import { TerminarBolsaDialog } from '../../../src/components/TerminarBolsaDialog';
+import { ProductTitle } from '../../../src/components/WeightBadge';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useStore } from '../../../src/context/StoreContext';
-import { COLORS } from '../../../src/theme/theme';
+import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../../src/theme/theme';
 
 export default function ProductoDetalleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const idProducto = Number(id);
   const { usuario } = useAuth();
+  const { isWideScreen } = useDeviceFontScale();
   const {
     stock,
     obtenerUltimoPrecioCompraKg,
@@ -101,8 +104,11 @@ export default function ProductoDetalleScreen() {
   }
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <ScreenBackground variant="light">
+      <ScrollView
+        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        keyboardShouldPersistTaps="handled"
+      >
         <Button
           mode="outlined"
           icon="arrow-left"
@@ -115,9 +121,11 @@ export default function ProductoDetalleScreen() {
 
         <Card mode="outlined" style={styles.card}>
           <Card.Content style={styles.content}>
-            <Text variant="titleLarge" style={styles.title}>
-              {prod.nombre} ({prod.pesoBolsaKg} kg)
-            </Text>
+            <ProductTitle
+              nombre={prod.nombre}
+              pesoBolsaKg={prod.pesoBolsaKg}
+              variant="titleLarge"
+            />
             <Text variant="bodyMedium" style={styles.muted}>
               {prod.marca} · {prod.categoria}
             </Text>
@@ -235,9 +243,9 @@ export default function ProductoDetalleScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
   btn: { minHeight: 48 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },

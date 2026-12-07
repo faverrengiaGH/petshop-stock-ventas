@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
@@ -13,12 +12,14 @@ import {
   Text,
   TextInput,
 } from 'react-native-paper';
+import { FadedScrollView } from '../../../src/components/FadedScrollView';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
 import { StatusBadge } from '../../../src/components/StatusBadge';
+import { ProductTitle } from '../../../src/components/WeightBadge';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useStore } from '../../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../../src/theme/theme';
+import { COLORS, getPageScrollStyle, LAYOUT, NEUMORPHIC, SPACING } from '../../../src/theme/theme';
 import type { FormatoVenta, StockSucursalItem, VentaItemInput } from '../../../src/types/api';
 
 interface CartLine {
@@ -35,7 +36,7 @@ interface CartLine {
 export default function VenderScreen() {
   const { usuario } = useAuth();
   const { stock, registrarVenta } = useStore();
-  const { isLargeFont } = useDeviceFontScale();
+  const { isLargeFont, isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
 
   const [query, setQuery] = useState('');
@@ -218,31 +219,25 @@ export default function VenderScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Searchbar
-          placeholder="Buscar..."
-          value={query}
-          onChangeText={setQuery}
-          style={styles.searchbar}
-        />
-        <Button
-          mode="outlined"
-          icon="history"
-          onPress={() => router.push('/(encargado)/ventas')}
-          contentStyle={styles.minBtn}
-          style={styles.historyBtn}
-        >
-          Ventas
-        </Button>
-
+      <KeyboardAvoidingView
+        style={styles.flex1}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <FadedScrollView
+        variant="dark"
+        style={styles.flex1}
+        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        keyboardShouldPersistTaps="handled"
+      >
         {selectedProd ? (
           <Card mode="outlined" style={styles.activeCard}>
             <Card.Content style={styles.cardContent}>
               <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
                 <View style={styles.flex1}>
-                  <Text variant="titleMedium" style={styles.prodTitle}>
-                    {selectedProd.nombre} ({selectedProd.pesoBolsaKg} kg)
-                  </Text>
+                  <ProductTitle
+                    nombre={selectedProd.nombre}
+                    pesoBolsaKg={selectedProd.pesoBolsaKg}
+                  />
                   <Text variant="bodyMedium" style={styles.muted}>
                     Stock disponible: {selectedProd.cantidadDisponibleKg.toFixed(2)} kg
                   </Text>
@@ -417,36 +412,48 @@ export default function VenderScreen() {
           <Card key={prod.idProducto} mode="outlined" style={styles.prodCard}>
             <Card.Content style={styles.cardContent}>
               <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
-                <View style={styles.flex1}>
-                    <Text variant="titleMedium" style={styles.prodTitle}>
-                      {prod.nombre} · {prod.pesoBolsaKg} kg
+                <View style={[styles.flex1, styles.prodInfoCol]}>
+                  <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
+                  {prod.promocionPorcentaje ? (
+                    <Text variant="labelMedium" style={styles.promoBadge}>
+                      En promoción (-{prod.promocionPorcentaje}%)
                     </Text>
-                    {prod.promocionPorcentaje ? (
-                      <Text variant="labelMedium" style={styles.promoBadge}>
-                        En promoción (-{prod.promocionPorcentaje}%)
-                      </Text>
-                    ) : null}
+                  ) : null}
                   <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
                     Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg ·{' '}
                     {prod.precioVentaKg != null
                       ? `$${prod.precioVentaKg.toLocaleString('es-AR')}/kg`
                       : `Bolsa $${prod.precioVentaBolsa?.toLocaleString('es-AR')}`}
                   </Text>
+                  <View style={styles.badgeWrap}>
+                    <StatusBadge estado={prod.estadoStock} />
+                  </View>
                 </View>
-                <StatusBadge estado={prod.estadoStock} />
+                <Button
+                  mode="outlined"
+                  icon="plus"
+                  onPress={() => selectProduct(prod)}
+                  contentStyle={styles.selectBtnContent}
+                  labelStyle={styles.selectBtnLabel}
+                  style={styles.selectBtn}
+                >
+                  Seleccionar
+                </Button>
               </View>
-              <Button
-                mode="outlined"
-                icon="plus"
-                onPress={() => selectProduct(prod)}
-                contentStyle={styles.minBtn}
-              >
-                Seleccionar
-              </Button>
             </Card.Content>
           </Card>
         ))}
-      </ScrollView>
+      </FadedScrollView>
+
+      <View style={[styles.bottomSearchDock, isWideScreen && styles.bottomSearchDockWide]}>
+        <Searchbar
+          placeholder="Buscar producto o marca..."
+          value={query}
+          onChangeText={setQuery}
+          style={styles.searchbar}
+        />
+      </View>
+      </KeyboardAvoidingView>
 
       <Snackbar visible={snackMsg != null} onDismiss={() => setSnackMsg(null)} duration={3500}>
         {snackMsg ?? ''}
@@ -458,15 +465,55 @@ export default function VenderScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  searchbar: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderSubtle },
-  historyBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
-  minBtn: { minHeight: 48 },
-  primaryBtn: { minHeight: 50 },
-  confirmBtn: { minHeight: 56 },
+  searchbar: {
+    backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.card,
+  },
+  bottomSearchDock: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+    width: '100%',
+    maxWidth: LAYOUT.encargadoMaxWidth,
+    alignSelf: 'center',
+  },
+  bottomSearchDockWide: {
+    paddingHorizontal: SPACING.xl,
+  },
+  minBtn: { minHeight: 42 },
+  selectBtn: {
+    borderColor: COLORS.primary,
+  },
+  prodInfoCol: { gap: 4 },
+  prodTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badgeWrap: { alignSelf: 'flex-start', marginTop: 4 },
+  selectBtnContent: {
+    minHeight: 40,
+    paddingHorizontal: 8,
+  },
+  selectBtnLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  primaryBtn: { minHeight: 46 },
+  confirmBtn: { minHeight: 48 },
   confirmLabel: { fontSize: 16, fontWeight: '700' },
-  activeCard: { backgroundColor: COLORS.surface, borderColor: COLORS.primary, borderWidth: 1.5 },
-  cartCard: { backgroundColor: COLORS.surface, borderColor: COLORS.primary, borderWidth: 1.5 },
-  prodCard: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  activeCard: {
+    backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.card,
+    borderColor: COLORS.primary,
+    borderWidth: 1.5,
+  },
+  cartCard: {
+    backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.card,
+    borderColor: COLORS.primary,
+    borderWidth: 1.5,
+  },
+  prodCard: {
+    backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.card,
+  },
   cardContent: { gap: 10 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   stackCol: { flexDirection: 'column', alignItems: 'stretch' },

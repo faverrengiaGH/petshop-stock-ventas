@@ -3,11 +3,13 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Text } from 'react-native-paper';
+import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../src/theme/theme';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 
 export default function AdminResumenScreen() {
+  const { logout } = useAuth();
   const { sucursales, ventas, gastos, ajustes, alertas } = useStore();
   const { isLargeFont, isWideScreen } = useDeviceFontScale();
   const periodo = '2026-12';
@@ -29,31 +31,49 @@ export default function AdminResumenScreen() {
   const activas = sucursales.filter((s) => s.activa);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <View style={[styles.headerRow, isLargeFont && styles.stackCol]}>
-        <View style={styles.flex1}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={getPageScrollStyle(isWideScreen, 'admin')}
+    >
+      <View style={[styles.headerRow, (!isWideScreen || isLargeFont) && styles.stackCol]}>
+        <View style={isWideScreen && !isLargeFont ? styles.flex1 : undefined}>
           <Text variant="headlineSmall" style={styles.title}>
             Resumen Consolidado ({periodo})
           </Text>
           <Text variant="bodyMedium" style={styles.muted}>
-            {activas.length} sucursales activas · Eventos en tiempo real
+            {activas.length} sucursales activas
           </Text>
         </View>
-        <Button
-          mode="contained"
-          icon="storefront-outline"
-          onPress={() => router.push('/(admin)/sucursales')}
-          contentStyle={styles.btnContent}
-        >
-          Ver Sucursales
-        </Button>
+        <View style={styles.headerActions}>
+          <Button
+            mode="contained"
+            icon="storefront-outline"
+            onPress={() => router.push('/(admin)/sucursales')}
+            contentStyle={styles.btnContent}
+          >
+            Ver Sucursales
+          </Button>
+          {!isWideScreen ? (
+            <Button
+              mode="outlined"
+              onPress={() => {
+                logout();
+                router.replace('/(auth)/login');
+              }}
+              textColor={COLORS.errText}
+              contentStyle={styles.btnContent}
+            >
+              Salir
+            </Button>
+          ) : null}
+        </View>
       </View>
 
       <View style={[styles.kpiGrid, (!isWideScreen || isLargeFont) && styles.stackCol]}>
         <Card mode="outlined" style={[styles.kpiCard, isWideScreen && !isLargeFont && styles.flex1]}>
           <Card.Content>
-            <Text variant="labelMedium" style={styles.muted}>
-              VENTAS CONSOLIDADAS
+            <Text variant="labelLarge" style={styles.muted}>
+              Ventas consolidadas
             </Text>
             <Text variant="headlineSmall" style={[styles.kpiVal, styles.tabular]}>
               ${kpis.totalVentas.toLocaleString('es-AR')}
@@ -63,8 +83,8 @@ export default function AdminResumenScreen() {
 
         <Card mode="outlined" style={[styles.kpiCard, isWideScreen && !isLargeFont && styles.flex1]}>
           <Card.Content>
-            <Text variant="labelMedium" style={styles.muted}>
-              GASTOS FIJOS
+            <Text variant="labelLarge" style={styles.muted}>
+              Gastos fijos
             </Text>
             <Text variant="headlineSmall" style={[styles.kpiVal, styles.tabular]}>
               ${kpis.totalGastos.toLocaleString('es-AR')}
@@ -82,10 +102,10 @@ export default function AdminResumenScreen() {
         >
           <Card.Content>
             <Text
-              variant="labelMedium"
+              variant="labelLarge"
               style={{ color: kpis.rentabilidadNeta >= 0 ? COLORS.okText : COLORS.errText, fontWeight: '700' }}
             >
-              RENTABILIDAD NETA FIFO
+              Rentabilidad neta FIFO
             </Text>
             <Text
               variant="headlineSmall"
@@ -127,19 +147,26 @@ export default function AdminResumenScreen() {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: COLORS.background },
   container: { padding: 16, gap: 14, paddingBottom: 28 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 16,
+    marginBottom: 8,
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   stackCol: { flexDirection: 'column', alignItems: 'stretch' },
   flex1: { flex: 1 },
-  title: { color: COLORS.text, fontWeight: '700' },
+  title: { color: COLORS.text, fontWeight: '700', marginBottom: 4 },
   muted: { color: COLORS.mutedText },
   btnContent: { minHeight: 48 },
   kpiGrid: { flexDirection: 'row', gap: 12 },
-  kpiCard: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  kpiCard: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   okCard: { backgroundColor: COLORS.okBg, borderColor: COLORS.okText },
   errCard: { backgroundColor: COLORS.errBg, borderColor: COLORS.errText },
   kpiVal: { color: COLORS.text, fontWeight: '700', marginTop: 4 },
   tabular: { fontVariant: ['tabular-nums'] },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
   alertRow: {
     flexDirection: 'row',
