@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Dialog, Portal, Text } from 'react-native-paper';
-import { COLORS, RADIUS, SPACING } from '../theme/theme';
+import { Dialog, IconButton, Portal, Text } from 'react-native-paper';
+import { COLORS, NEUMORPHIC, RADIUS, SPACING } from '../theme/theme';
 import type { LoteItem, StockSucursalItem } from '../types/api';
 import { ProductTitle } from './WeightBadge';
 
@@ -37,9 +37,25 @@ export function BolsasFifoDialog({ visible, producto, lotes, onDismiss }: Props)
   return (
     <Portal>
       <Dialog visible={visible && producto != null} onDismiss={onDismiss} style={styles.dialog}>
-        <Dialog.Title>Bolsas y precios FIFO</Dialog.Title>
+        <View style={styles.headerRow}>
+          <Text variant="titleLarge" style={styles.headerTitle}>
+            Bolsas y precios FIFO
+          </Text>
+          <IconButton
+            icon="close"
+            size={22}
+            iconColor={COLORS.text}
+            accessibilityLabel="Cerrar"
+            onPress={onDismiss}
+            style={styles.closeBtn}
+          />
+        </View>
+
         <Dialog.ScrollArea style={styles.scrollArea}>
-          <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             {producto ? (
               <>
                 <ProductTitle nombre={producto.nombre} pesoBolsaKg={producto.pesoBolsaKg} />
@@ -110,9 +126,6 @@ export function BolsasFifoDialog({ visible, producto, lotes, onDismiss }: Props)
             ) : null}
           </ScrollView>
         </Dialog.ScrollArea>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>Cerrar</Button>
-        </Dialog.Actions>
       </Dialog>
     </Portal>
   );
@@ -121,13 +134,37 @@ export function BolsasFifoDialog({ visible, producto, lotes, onDismiss }: Props)
 const styles = StyleSheet.create({
   dialog: {
     backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.card,
+    borderRadius: RADIUS.tile,
+    paddingBottom: SPACING.md,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: SPACING.xl,
+    paddingRight: SPACING.sm,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
+  },
+  headerTitle: {
+    color: COLORS.text,
+    fontWeight: '700',
+    flex: 1,
+  },
+  closeBtn: {
+    margin: 0,
   },
   scrollArea: {
-    maxHeight: 440,
+    maxHeight: 460,
+    borderTopWidth: 0,
+    borderBottomWidth: 0,
+    paddingHorizontal: SPACING.xl,
   },
   scrollContent: {
     gap: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
   },
   summaryBox: {
     backgroundColor: COLORS.background,
