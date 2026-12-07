@@ -30,10 +30,11 @@ Para soportar la edición completa de productos desde Administración y pruebas 
 
 ### Pulido de UI/UX (`feat/front-ui-polish`)
 - **Navegación sin cortes:** se ocultaron las barras de título nativas redundantes (`headerShown: false`) y se aplicó `SafeAreaView` en `ScreenBackground` y layout móvil de Admin.
-- **Identidad y Login:** nuevo componente `BrandLogo` (caja isométrica de 3 caras con huellita impresa en la cara lateral derecha), sheet inferior redondeado en `Login` y fondo con gradiente luminoso animado + huellitas (respetando `Reduce Motion`). Botones temporales de acceso rápido (`Encargado` / `Admin`) protegidos bajo `__DEV__`.
+- **Identidad y Login:** nuevo componente `BrandLogo` (caja isométrica de 3 caras con huellita impresa en la cara lateral derecha), sheet inferior redondeado en `Login` y fondo con gradiente luminoso animado, ruido sutil tipo tela en la zona brillante y 4 huellitas completas sin recortar (respetando `Reduce Motion`). Botones temporales de acceso rápido (`Encargado` / `Admin`) protegidos bajo `__DEV__`.
 - **Ergonomía *pulgar primero*:**
   - `Inicio`: grilla 2×2 centrada con `Vender` destacado arriba a la derecha (diseño anterior de botones apilados guardado bajo `const USE_GRID_ACTIONS = true`).
-  - `Vender` y `Stock`: barra de búsqueda fija abajo sobre la barra de tabs (en `Stock`, acompañada de `Cargar lote` y `Nuevo producto`, mientras `Valorización FIFO` pasó arriba junto a los filtros).
+  - `Vender` y `Stock`: barra de búsqueda fija abajo sobre la barra de tabs (en `Stock`, acompañada de `Cargar lote` y `Nuevo producto`, mientras `Valorización FIFO` pasó arriba mostrando el total en pesos).
+  - **Valorización FIFO total y desglose por bolsas:** en `valorizacion.tsx` se agregó la tarjeta resumen con la valorización FIFO total de la sucursal (`$`, kg totales y productos activos), y en `stock.tsx` cada producto suma el botón **Ver bolsas** (`BolsasFifoDialog.tsx`) para ver visualmente los lotes activos en orden FIFO (`Próximo en salir (FIFO)`), bolsas equivalentes y costo por bolsa/kg antes de un aumento.
   - `FadedScrollView`: difuminación inferior (`28px`) y rebote natural en listas de productos.
   - `ProductTitle`: peso de bolsa integrado inline al mismo tamaño tipográfico delante del nombre para evitar líneas partidas.
 - **Diferenciación visual:** fondo oscuro Deep Teal para el "camino feliz" (`Login`, `Inicio`, `Vender`, `Ventas`) y fondo claro con gradiente y huellitas para gestiones administrativas (`Stock`, `Más`, `Valorización`, `Gastos`, `Reporte`, `Anotaciones`, `Ingresar lote`, `Detalle producto`).
