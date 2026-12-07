@@ -20,6 +20,18 @@ import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
 import { ApiError, USE_MOCKS } from '../../src/services/apiClient';
 import { COLORS, NEUMORPHIC, SPACING } from '../../src/theme/theme';
 
+const FABRIC_NOISE_SVG =
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='matrix' values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -11'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.55'/></svg>\")";
+
+const SHIMMER_SPARKLES = [
+  { top: 28, left: 42, size: 3, opacity: 0.55 },
+  { top: 54, left: 96, size: 2, opacity: 0.45 },
+  { top: 78, left: 28, size: 2.5, opacity: 0.5 },
+  { top: 96, left: 122, size: 3, opacity: 0.42 },
+  { top: 128, left: 68, size: 2, opacity: 0.48 },
+  { top: 44, left: 158, size: 2.5, opacity: 0.38 },
+] as const;
+
 export default function LoginScreen() {
   const { login } = useAuth();
   const { isLargeFont, isWideScreen } = useDeviceFontScale();
@@ -129,8 +141,8 @@ export default function LoginScreen() {
       >
         <LinearGradient
           colors={[
-            'rgba(168, 238, 226, 0.52)',
-            'rgba(99, 196, 182, 0.30)',
+            'rgba(196, 246, 236, 0.58)',
+            'rgba(122, 212, 198, 0.34)',
             'rgba(23, 100, 94, 0)',
           ]}
           locations={[0, 0.42, 0.85]}
@@ -138,27 +150,69 @@ export default function LoginScreen() {
           end={{ x: 0.85, y: 0.9 }}
           style={styles.glowGradient}
         />
+        {Platform.OS === 'web' ? (
+          <View
+            style={
+              {
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                backgroundImage: FABRIC_NOISE_SVG,
+                backgroundSize: '140px 140px',
+                mixBlendMode: 'overlay',
+                opacity: 0.42,
+                maskImage:
+                  'radial-gradient(ellipse at 26% 18%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 42%, transparent 76%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse at 26% 18%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 42%, transparent 76%)',
+              } as object
+            }
+          />
+        ) : null}
+        {SHIMMER_SPARKLES.map((sp, i) => (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              top: sp.top + 96,
+              left: sp.left + 84,
+              width: sp.size,
+              height: sp.size,
+              borderRadius: sp.size,
+              backgroundColor: '#E9FFF9',
+              opacity: sp.opacity,
+            }}
+          />
+        ))}
       </Animated.View>
 
-      {/* Huellitas sutiles en el fondo como en el resto de la app */}
+      {/* Huellitas completas sin recortar en los bordes, enmarcando el hero */}
       <View pointerEvents="none" style={styles.pawsLayer}>
         <MaterialCommunityIcons
           name="paw"
-          size={104}
+          size={44}
+          color={COLORS.accent}
+          style={styles.pawTopLeft}
+        />
+        <MaterialCommunityIcons
+          name="paw"
+          size={30}
+          color={COLORS.accent}
+          style={styles.pawUpperMidLeft}
+        />
+        <MaterialCommunityIcons
+          name="paw"
+          size={52}
           color={COLORS.accent}
           style={styles.pawTopRight}
         />
         <MaterialCommunityIcons
           name="paw"
-          size={58}
+          size={36}
           color={COLORS.secondary}
           style={styles.pawMidRight}
-        />
-        <MaterialCommunityIcons
-          name="paw"
-          size={78}
-          color={COLORS.accent}
-          style={styles.pawBottomLeft}
         />
       </View>
 
@@ -312,26 +366,33 @@ const styles = StyleSheet.create({
     left: 0,
     overflow: 'hidden',
   },
+  pawTopLeft: {
+    position: 'absolute',
+    top: 28,
+    left: 24,
+    opacity: 0.22,
+    transform: [{ rotate: '18deg' }],
+  },
+  pawUpperMidLeft: {
+    position: 'absolute',
+    top: 96,
+    left: 62,
+    opacity: 0.18,
+    transform: [{ rotate: '30deg' }],
+  },
   pawTopRight: {
     position: 'absolute',
-    top: -12,
-    right: -18,
-    opacity: 0.14,
-    transform: [{ rotate: '-20deg' }],
+    top: 34,
+    right: 26,
+    opacity: 0.24,
+    transform: [{ rotate: '-22deg' }],
   },
   pawMidRight: {
     position: 'absolute',
-    top: 132,
-    right: 34,
-    opacity: 0.16,
-    transform: [{ rotate: '18deg' }],
-  },
-  pawBottomLeft: {
-    position: 'absolute',
-    top: 64,
-    left: -18,
-    opacity: 0.12,
-    transform: [{ rotate: '24deg' }],
+    top: 120,
+    right: 42,
+    opacity: 0.20,
+    transform: [{ rotate: '-8deg' }],
   },
   flex: {
     flex: 1,
