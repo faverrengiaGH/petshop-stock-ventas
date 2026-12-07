@@ -17,9 +17,17 @@ type Filtro = 'TODOS' | 'BAJO' | 'INACTIVOS';
 
 export default function StockScreen() {
   const { usuario } = useAuth();
-  const { stock } = useStore();
+  const { stock, lotes } = useStore();
   const { isLargeFont, isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
+
+  const valorizacionTotal = useMemo(
+    () =>
+      lotes
+        .filter((l) => l.idSucursal === idSucursal && l.cantidadRestanteKg > 0)
+        .reduce((acc, l) => acc + l.cantidadRestanteKg * l.precioCompraKg, 0),
+    [lotes, idSucursal],
+  );
 
   const [query, setQuery] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
@@ -69,10 +77,10 @@ export default function StockScreen() {
             />
             <View style={styles.flex1}>
               <Text variant="titleSmall" style={styles.title}>
-                Valorización FIFO
+                Valorización FIFO · ${Math.round(valorizacionTotal).toLocaleString('es-AR')}
               </Text>
               <Text variant="bodySmall" style={styles.muted}>
-                Costo de stock por lote
+                Costo total del stock por lote
               </Text>
             </View>
           </View>
