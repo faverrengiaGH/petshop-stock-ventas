@@ -7,11 +7,13 @@ import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { SearchablePicker } from '../../src/components/SearchablePicker';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
-import { COLORS } from '../../src/theme/theme';
+import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 
 export default function IngresarLoteScreen() {
   const { usuario } = useAuth();
   const { stock, ingresarLote } = useStore();
+  const { isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
 
   const productosSucursal = useMemo(
@@ -23,7 +25,7 @@ export default function IngresarLoteScreen() {
     () =>
       productosSucursal.map((p) => ({
         value: String(p.idProducto),
-        label: `${p.nombre} (${p.pesoBolsaKg} kg)`,
+        label: `${p.nombre} (${p.pesoBolsaKg}\u00A0kg)`,
         subtitle: `${p.marca} · Stock actual: ${p.cantidadDisponibleKg.toFixed(2)} kg`,
       })),
     [productosSucursal],
@@ -73,8 +75,11 @@ export default function IngresarLoteScreen() {
   }
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <ScreenBackground variant="light">
+      <ScrollView
+        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        keyboardShouldPersistTaps="handled"
+      >
         <Button
           mode="outlined"
           icon="arrow-left"
@@ -178,9 +183,9 @@ export default function IngresarLoteScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
   btn: { minHeight: 50 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 12 },
   flex1: { flex: 1 },
   title: { color: COLORS.text, fontWeight: '700' },

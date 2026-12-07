@@ -6,12 +6,14 @@ import { PeriodoPicker } from '../../src/components/PeriodoPicker';
 import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
-import { COLORS } from '../../src/theme/theme';
+import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 import type { GastoFijo } from '../../src/types/api';
 
 export default function GastosFijosScreen() {
   const { usuario } = useAuth();
   const { gastos, registrarGasto, editarGasto, eliminarGasto } = useStore();
+  const { isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
 
   const [descripcion, setDescripcion] = useState('');
@@ -64,8 +66,11 @@ export default function GastosFijosScreen() {
   }
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <ScreenBackground variant="light">
+      <ScrollView
+        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        keyboardShouldPersistTaps="handled"
+      >
         <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn} style={styles.backBtn}>
           Volver
         </Button>
@@ -137,9 +142,9 @@ export default function GastosFijosScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
   btn: { minHeight: 48 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },
