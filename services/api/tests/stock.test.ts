@@ -355,4 +355,81 @@ describe('Catálogo, Stock, Lotes (CU-04), Precios/RN-06-2 (CU-06), Baja (CU-09)
     });
     assert.equal(foreignProductLote.status, 404);
   });
+
+  it('PATCH /productos/:idProducto exige ADMINISTRADOR (403), aísla organización (404) y normaliza marca/categoría', async () => {
+    const createRes = await fetch(`${baseUrl}/productos`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminAToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        nombre: 'Sabrositos Mix',
+        marca: 'Sabrositos',
+        categoria: 'Gatos',
+        pesoBolsaKg: 10,
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { idProducto: number };
+
+    // ENCARGADO bloqueado -> 403
+    const encRes = await fetch(`${baseUrl}/productos/${created.idProducto}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${encargadoA1Token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ nombre: 'Intento Encargado' }),
+    });
+    assert.equal(encRes.status, 403);
+
+    // Body vacío -> 400
+    const emptyRes = await fetch(`${baseUrl}/productos/${created.idProducto}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminAToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(emptyRes.status, 400);
+
+    // Producto de otra organización -> 404
+    const crossOrgRes = await fetch(`${baseUrl}/productos/${prodOrgBId}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminAToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ nombre: 'Cross Tenant' }),
+    });
+    assert.equal(crossOrgRes.status, 404);
+
+    // Edición válida por ADMINISTRADOR normalizando marca/categoría existentes ("Purina" / "Perros")
+    const patchRes = await fetch(`${baseUrl}/productos/${created.idProducto}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminAToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        nombre: 'Sabrositos Adulto',
+        marca: 'PURINA',
+        categoria: 'perros',
+        pesoBolsaKg: 15.5,
+      }),
+    });
+    assert.equal(patchRes.status, 200);
+    const updated = (await patchRes.json()) as {
+      nombre: string;
+      marca: string;
+      categoria: string;
+      pesoBolsaKg: number;
+    };
+    assert.equal(updated.nombre, 'Sabrositos Adulto');
+    assert.equal(updated.marca, 'Purina');
+    assert.equal(updated.categoria, 'Perros');
+    assert.equal(updated.pesoBolsaKg, 15.5);
+  });
 });
