@@ -25,30 +25,45 @@ export function TerminarBolsaDialog({
   const [kgInput, setKgInput] = useState('0');
   const [motivo, setMotivo] = useState('Cierre físico de bolsa en mostrador');
   const [error, setError] = useState<string | null>(null);
-
-  const info = idProducto != null ? obtenerRemanenteBolsa(idSucursal, idProducto) : null;
+  const [info, setInfo] = useState<{ idLote: number; cantidadSugeridaKg: number } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (visible && info) {
-      setKgInput(String(info.cantidadSugeridaKg));
-      setMotivo('Cierre físico de bolsa en mostrador');
-      setError(null);
+    let active = true;
+    if (!visible || idProducto == null) {
+      setInfo(null);
+      return;
     }
-  }, [visible, info?.idLote, info?.cantidadSugeridaKg]);
+    setError(null);
+    void obtenerRemanenteBolsa(idSucursal, idProducto).then((res) => {
+      if (!active) return;
+      setInfo(res);
+      if (res) {
+        setKgInput(String(res.cantidadSugeridaKg));
+        setMotivo('Cierre físico de bolsa en mostrador');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, idSucursal, idProducto, obtenerRemanenteBolsa]);
 
-  function handleConfirm() {
-    if (idProducto == null) return;
+  async function handleConfirm() {
+    if (idProducto == null || submitting) return;
     const parsed = Number(kgInput.replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0) {
       setError('Ingresá una cantidad en kg mayor a cero.');
       return;
     }
+    setSubmitting(true);
     try {
-      const ajuste = terminarBolsa(idSucursal, idProducto, parsed, motivo);
+      const ajuste = await terminarBolsa(idSucursal, idProducto, parsed, motivo);
       onDismiss();
       onSuccess(`Merma registrada: ${ajuste.cantidadKg} kg de ${ajuste.productoNombre}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar la merma.');
+    } finally {
+      setSubmitting(false);
     }
   }
 

@@ -6,12 +6,12 @@ import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../src/theme/theme';
+import { COLORS, getPageScrollStyle } from '../../src/theme/theme';
 
 export default function VentasSucursalScreen() {
   const { usuario } = useAuth();
   const { ventas } = useStore();
-  const { isLargeFont } = useDeviceFontScale();
+  const { isLargeFont, isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
 
   // RN-25-1: El Encargado solo visualiza ventas de su propia sucursal
@@ -25,9 +25,15 @@ export default function VentasSucursalScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}>
       <View style={styles.headerRow}>
-        <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn}>
+        <Button
+          mode="outlined"
+          icon="arrow-left"
+          onPress={() => router.back()}
+          contentStyle={styles.btn}
+          style={styles.backBtn}
+        >
           Volver a Vender
         </Button>
       </View>
@@ -76,6 +82,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
   headerRow: { alignSelf: 'flex-start' },
+  backBtn: { backgroundColor: COLORS.surface },
   btn: { minHeight: 48 },
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
   content: { gap: 6 },

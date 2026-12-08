@@ -2,16 +2,30 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/theme';
 
 /**
- * Fondo oscuro Deep Teal (#17645E -> #183634) con huellitas claras (#D8EAE7 / #63A49A)
- * para que las tarjetas blancas destaquen con alto contraste.
+ * Fondo Deep Teal ("camino feliz") o Claro con gradiente y huellitas (gestiones administrativas).
  */
-export function ScreenBackground({ children }: { children: React.ReactNode }) {
+export function ScreenBackground({
+  children,
+  variant = 'dark',
+}: {
+  children: React.ReactNode;
+  variant?: 'dark' | 'light';
+}) {
+  const isLight = variant === 'light';
+  const pawPrimary = isLight ? COLORS.secondary : COLORS.accent;
+  const pawSecondary = isLight ? COLORS.primary : COLORS.secondary;
+
   return (
     <LinearGradient
-      colors={[COLORS.primary, '#174C48', COLORS.text]}
+      colors={
+        isLight
+          ? ['#FFFFFF', '#F3F9F8', '#DFEFEC']
+          : [COLORS.primary, '#174C48', COLORS.text]
+      }
       locations={[0, 0.55, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
@@ -21,29 +35,31 @@ export function ScreenBackground({ children }: { children: React.ReactNode }) {
         <MaterialCommunityIcons
           name="paw"
           size={98}
-          color={COLORS.accent}
-          style={styles.pawTopRight}
+          color={pawPrimary}
+          style={[styles.pawTopRight, isLight && styles.pawLight]}
         />
         <MaterialCommunityIcons
           name="paw"
           size={54}
-          color={COLORS.secondary}
-          style={styles.pawMidRight}
+          color={pawSecondary}
+          style={[styles.pawMidRight, isLight && styles.pawLight]}
         />
         <MaterialCommunityIcons
           name="paw"
           size={76}
-          color={COLORS.accent}
-          style={styles.pawBottomLeft}
+          color={pawPrimary}
+          style={[styles.pawBottomLeft, isLight && styles.pawLight]}
         />
         <MaterialCommunityIcons
           name="paw"
           size={46}
-          color={COLORS.secondary}
-          style={styles.pawBottomCenter}
+          color={pawSecondary}
+          style={[styles.pawBottomCenter, isLight && styles.pawLight]}
         />
       </View>
-      <View style={styles.content}>{children}</View>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.content}>
+        {children}
+      </SafeAreaView>
     </LinearGradient>
   );
 }
@@ -87,6 +103,9 @@ const styles = StyleSheet.create({
     left: 66,
     opacity: 0.2,
     transform: [{ rotate: '-8deg' }],
+  },
+  pawLight: {
+    opacity: 0.08,
   },
   content: {
     flex: 1,

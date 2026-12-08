@@ -1,8 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../middlewares/auth';
+import { HttpError } from '../lib/errors';
+import { requireAuth, requireRole } from '../middlewares/auth';
 import { prisma } from '../prisma';
+
+const idParamSchema = z.coerce.number().int().positive('El ID de producto no es válido.');
 
 const createProductoSchema = z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio.').max(120),
@@ -10,6 +13,17 @@ const createProductoSchema = z.object({
   categoria: z.string().trim().min(1, 'La categoría es obligatoria.').max(60),
   pesoBolsaKg: z.number().positive('El peso de bolsa debe ser mayor a cero.'),
 });
+
+const updateProductoSchema = createProductoSchema
+  .partial()
+  .refine(
+    (d) =>
+      d.nombre !== undefined ||
+      d.marca !== undefined ||
+      d.categoria !== undefined ||
+      d.pesoBolsaKg !== undefined,
+    { message: 'Debés enviar al menos un campo para actualizar.' },
+  );
 
 function serializeProducto(p: {
   idProducto: number;
@@ -83,4 +97,54 @@ productosRouter.post('/', async (req, res) => {
   });
 
   res.status(201).json(serializeProducto(creado));
+});
+
+productosRouter.patch('/:idProducto', requireRole('ADMINISTRADOR'), async (req, res) => {
+  const idProducto = idParamSchema.parse(req.params.idProducto);
+  const body = updateProductoSchema.parse(req.body);
+  const { idOrganizacion } = req.auth!;
+
+  const existente = await prisma.producto.findFirst({
+    where: { idProducto, idOrganizacion },
+    select: { idProducto: true },
+  });
+  if (!existente) {
+    throw new HttpError(404, 'PRODUCTO_NO_ENCONTRADO', 'El producto no existe en tu organización.');
+  }
+
+  const otros = await prisma.producto.findMany({
+    where: { idOrganizacion },
+    select: { marca: true, categoria: true },
+  });
+
+  const marcaNorm =
+    body.marca !== undefined
+      ? (otros.find((p) => p.marca.toLowerCase() === body.marca!.toLowerCase())?.marca ?? body.marca)
+      : undefined;
+  const categoriaNorm =
+    body.categoria !== undefined
+      ? (otros.find((p) => p.categoria.toLowerCase() === body.categoria!.toLowerCase())?.categoria ??
+        body.categoria)
+      : undefined;
+
+  const actualizado = await prisma.producto.update({
+    where: { idProducto },
+    data: {
+      ...(body.nombre !== undefined ? { nombre: body.nombre } : {}),
+      ...(marcaNorm !== undefined ? { marca: marcaNorm } : {}),
+      ...(categoriaNorm !== undefined ? { categoria: categoriaNorm } : {}),
+      ...(body.pesoBolsaKg !== undefined
+        ? { pesoBolsaKg: new Prisma.Decimal(body.pesoBolsaKg).toDecimalPlaces(3) }
+        : {}),
+    },
+    select: {
+      idProducto: true,
+      nombre: true,
+      marca: true,
+      categoria: true,
+      pesoBolsaKg: true,
+    },
+  });
+
+  res.status(200).json(serializeProducto(actualizado));
 });

@@ -24,16 +24,18 @@ export function NuevoProductoDialog({ visible, idSucursal, onDismiss, onCreated 
   const [precioKg, setPrecioKg] = useState('');
   const [stockMin, setStockMin] = useState('10');
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleCreate() {
+  async function handleCreate() {
     setFormErr(null);
     const pBolsa = Number(pesoBolsa.replace(',', '.'));
     const vBolsa = precioBolsa.trim() ? Number(precioBolsa.replace(',', '.')) : null;
     const vKg = precioKg.trim() ? Number(precioKg.replace(',', '.')) : null;
     const sMin = Number(stockMin.replace(',', '.')) || 0;
 
+    setSubmitting(true);
     try {
-      const created = crearProductoEnSucursal({
+      const created = await crearProductoEnSucursal({
         idSucursal,
         nombre,
         marca,
@@ -50,6 +52,8 @@ export function NuevoProductoDialog({ visible, idSucursal, onDismiss, onCreated 
       onCreated(created);
     } catch (e) {
       setFormErr(e instanceof Error ? e.message : 'No se pudo crear el producto.');
+    } finally {
+      setSubmitting(false);
     }
   }
 

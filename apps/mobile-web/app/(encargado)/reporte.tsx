@@ -6,11 +6,13 @@ import { PeriodoPicker } from '../../src/components/PeriodoPicker';
 import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
-import { COLORS } from '../../src/theme/theme';
+import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 
 export default function ReporteMensualScreen() {
   const { usuario } = useAuth();
   const { ventas, ajustes, gastos } = useStore();
+  const { isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
   const [periodo, setPeriodo] = useState('2026-12');
 
@@ -59,8 +61,8 @@ export default function ReporteMensualScreen() {
   }, [ventas, ajustes, gastos, idSucursal, periodo]);
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <ScreenBackground variant="light">
+      <ScrollView contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}>
       <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} contentStyle={styles.btn} style={styles.backBtn}>
         Volver
       </Button>
@@ -107,10 +109,10 @@ export default function ReporteMensualScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
   btn: { minHeight: 48 },
   input: { backgroundColor: COLORS.surface },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 8 },
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },

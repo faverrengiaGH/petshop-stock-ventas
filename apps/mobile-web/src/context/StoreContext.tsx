@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, USE_MOCKS } from '../services/apiClient';
 import {
   INITIAL_ANOTACIONES,
   INITIAL_GASTOS,
@@ -16,14 +17,19 @@ import type {
   EstadoStock,
   GastoFijo,
   LoteItem,
+  ReporteConsolidado,
+  ReporteMensual,
   StockSucursalItem,
   SucursalResumen,
   Usuario,
   VentaItemInput,
   VentaRegistrada,
 } from '../types/api';
+import { useAuth } from './AuthContext';
 
-function computeEstado(item: Pick<StockSucursalItem, 'activo' | 'cantidadDisponibleKg' | 'stockMinimoKg'>): EstadoStock {
+function computeEstado(
+  item: Pick<StockSucursalItem, 'activo' | 'cantidadDisponibleKg' | 'stockMinimoKg'>,
+): EstadoStock {
   if (!item.activo) return 'INACTIVO';
   if (item.cantidadDisponibleKg <= 0) return 'AGOTADO';
   if (item.cantidadDisponibleKg <= item.stockMinimoKg) return 'BAJO';
@@ -43,13 +49,28 @@ interface StoreContextValue {
   alertas: AlertaActiva[];
   marcas: string[];
   categorias: string[];
+  loading: boolean;
+  error: string | null;
+  refreshAll: () => Promise<void>;
 
   registrarMarca: (nombre: string) => string;
   registrarCategoria: (nombre: string) => string;
 
-  registrarVenta: (idSucursal: number, vendedorNombre: string, items: VentaItemInput[]) => VentaRegistrada;
-  terminarBolsa: (idSucursal: number, idProducto: number, cantidadKg: number, motivo: string) => AjusteStock;
-  obtenerRemanenteBolsa: (idSucursal: number, idProducto: number) => { idLote: number; cantidadSugeridaKg: number } | null;
+  registrarVenta: (
+    idSucursal: number,
+    vendedorNombre: string,
+    items: VentaItemInput[],
+  ) => Promise<VentaRegistrada>;
+  terminarBolsa: (
+    idSucursal: number,
+    idProducto: number,
+    cantidadKg: number,
+    motivo: string,
+  ) => Promise<AjusteStock>;
+  obtenerRemanenteBolsa: (
+    idSucursal: number,
+    idProducto: number,
+  ) => Promise<{ idLote: number; cantidadSugeridaKg: number } | null>;
   ingresarLote: (params: {
     idSucursal: number;
     idProducto: number;
@@ -57,7 +78,7 @@ interface StoreContextValue {
     cantidad: number;
     precioCompraUnitario: number;
     esStockInicial: boolean;
-  }) => void;
+  }) => Promise<void>;
   crearProductoEnSucursal: (params: {
     idSucursal: number;
     nombre: string;
@@ -67,7 +88,14 @@ interface StoreContextValue {
     precioVentaBolsa: number | null;
     precioVentaKg: number | null;
     stockMinimoKg: number;
-  }) => StockSucursalItem;
+  }) => Promise<StockSucursalItem>;
+  editarProducto: (params: {
+    idProducto: number;
+    nombre: string;
+    marca: string;
+    categoria: string;
+    pesoBolsaKg: number;
+  }) => Promise<void>;
   actualizarPrecios: (params: {
     idSucursal: number;
     idProducto: number;
@@ -75,289 +103,493 @@ interface StoreContextValue {
     precioVentaKg: number | null;
     promocionPorcentaje?: number | null;
     stockMinimoKg: number;
-  }) => void;
-  crearContacto: (idSucursal: number, nombre: string, telefono: string, detalle?: string) => void;
-  eliminarContacto: (idContacto: number) => void;
-  toggleActivoProducto: (idSucursal: number, idProducto: number, activo: boolean) => void;
+  }) => Promise<void>;
+  crearContacto: (
+    idSucursal: number,
+    nombre: string,
+    telefono: string,
+    detalle?: string,
+  ) => Promise<void>;
+  eliminarContacto: (idContacto: number) => Promise<void>;
+  toggleActivoProducto: (
+    idSucursal: number,
+    idProducto: number,
+    activo: boolean,
+  ) => Promise<void>;
   obtenerUltimoPrecioCompraKg: (idSucursal: number, idProducto: number) => number | null;
-  registrarGasto: (idSucursal: number, descripcion: string, monto: number, periodo: string) => void;
-  editarGasto: (idGasto: number, descripcion: string, monto: number, periodo: string) => void;
-  eliminarGasto: (idGasto: number) => void;
-  crearAnotacion: (idSucursal: number, autorNombre: string, contenido: string) => void;
-  editarAnotacion: (idAnotacion: number, contenido: string) => void;
-  eliminarAnotacion: (idAnotacion: number) => void;
+  registrarGasto: (
+    idSucursal: number,
+    descripcion: string,
+    monto: number,
+    periodo: string,
+  ) => Promise<void>;
+  editarGasto: (
+    idGasto: number,
+    descripcion: string,
+    monto: number,
+    periodo: string,
+  ) => Promise<void>;
+  eliminarGasto: (idGasto: number) => Promise<void>;
+  crearAnotacion: (
+    idSucursal: number,
+    autorNombre: string,
+    contenido: string,
+  ) => Promise<void>;
+  editarAnotacion: (idAnotacion: number, contenido: string) => Promise<void>;
+  eliminarAnotacion: (idAnotacion: number) => Promise<void>;
+
+  // Reportes server-side
+  obtenerReporteMensual: (idSucursal: number, periodo: string) => Promise<ReporteMensual | null>;
+  obtenerReporteConsolidado: (periodo: string) => Promise<ReporteConsolidado | null>;
 
   // Admin
-  crearSucursal: (nombre: string, direccion: string) => void;
-  editarSucursal: (idSucursal: number, nombre: string, direccion: string) => void;
-  bajaSucursal: (idSucursal: number) => void;
-  crearEncargado: (nombre: string, email: string, password: string, idSucursal: number) => void;
-  editarEncargado: (idUsuario: number, nombre: string, email: string, idSucursal: number, password?: string) => void;
-  bajaEncargado: (idUsuario: number) => void;
+  crearSucursal: (nombre: string, direccion: string) => Promise<void>;
+  editarSucursal: (idSucursal: number, nombre: string, direccion: string) => Promise<void>;
+  bajaSucursal: (idSucursal: number) => Promise<void>;
+  crearEncargado: (
+    nombre: string,
+    email: string,
+    password: string,
+    idSucursal: number,
+  ) => Promise<void>;
+  editarEncargado: (
+    idUsuario: number,
+    nombre: string,
+    email: string,
+    idSucursal: number,
+    password?: string,
+  ) => Promise<void>;
+  bajaEncargado: (idUsuario: number) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [sucursales, setSucursales] = useState<SucursalResumen[]>(INITIAL_SUCURSALES);
-  const [encargados, setEncargados] = useState<Usuario[]>(
-    Object.values(MOCK_USERS)
-      .map((u) => u.usuario)
-      .filter((u) => u.rol === 'ENCARGADO'),
+  const { token, usuario } = useAuth();
+
+  const [sucursales, setSucursales] = useState<SucursalResumen[]>(() =>
+    USE_MOCKS ? INITIAL_SUCURSALES : [],
   );
-  const [stock, setStock] = useState<StockSucursalItem[]>(INITIAL_STOCK);
-  const [lotes, setLotes] = useState<LoteItem[]>(INITIAL_LOTES);
-  const [ventas, setVentas] = useState<VentaRegistrada[]>(INITIAL_VENTAS);
+  const [encargados, setEncargados] = useState<Usuario[]>(() =>
+    USE_MOCKS
+      ? Object.values(MOCK_USERS)
+          .map((u) => u.usuario)
+          .filter((u) => u.rol === 'ENCARGADO')
+      : [],
+  );
+  const [stock, setStock] = useState<StockSucursalItem[]>(() =>
+    USE_MOCKS ? INITIAL_STOCK : [],
+  );
+  const [lotes, setLotes] = useState<LoteItem[]>(() => (USE_MOCKS ? INITIAL_LOTES : []));
+  const [ventas, setVentas] = useState<VentaRegistrada[]>(() =>
+    USE_MOCKS ? INITIAL_VENTAS : [],
+  );
   const [ajustes, setAjustes] = useState<AjusteStock[]>([]);
-  const [gastos, setGastos] = useState<GastoFijo[]>(INITIAL_GASTOS);
-  const [anotaciones, setAnotaciones] = useState<Anotacion[]>(INITIAL_ANOTACIONES);
-  const [contactos, setContactos] = useState<ContactoSucursal[]>([
-    {
-      idContacto: 1,
-      idSucursal: 1,
-      nombre: 'Distribuidora Purina (Reparto)',
-      telefono: '342-555-0148',
-      detalle: 'Entregas martes y viernes',
-    },
-  ]);
+  const [gastos, setGastos] = useState<GastoFijo[]>(() => (USE_MOCKS ? INITIAL_GASTOS : []));
+  const [anotaciones, setAnotaciones] = useState<Anotacion[]>(() =>
+    USE_MOCKS ? INITIAL_ANOTACIONES : [],
+  );
+  const [contactos, setContactos] = useState<ContactoSucursal[]>(() =>
+    USE_MOCKS
+      ? [
+          {
+            idContacto: 1,
+            idSucursal: 1,
+            nombre: 'Distribuidora Sur (Juan)',
+            telefono: '11-5555-0142',
+            detalle: 'Pedidos los martes',
+          },
+          {
+            idContacto: 2,
+            idSucursal: 1,
+            nombre: 'Flete Express',
+            telefono: '11-5555-0199',
+            detalle: 'Entregas en el día',
+          },
+        ]
+      : [],
+  );
+  const [alertasFromApi, setAlertasFromApi] = useState<AlertaActiva[]>([]);
   const [marcas, setMarcas] = useState<string[]>(() =>
-    Array.from(new Set(INITIAL_STOCK.map((s) => s.marca))),
+    Array.from(new Set((USE_MOCKS ? INITIAL_STOCK : []).map((s) => s.marca))).sort((a, b) =>
+      a.localeCompare(b),
+    ),
   );
   const [categorias, setCategorias] = useState<string[]>(() =>
-    Array.from(new Set(INITIAL_STOCK.map((s) => s.categoria))),
+    Array.from(new Set((USE_MOCKS ? INITIAL_STOCK : []).map((s) => s.categoria))).sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const syncCatalogMetadata = useCallback((items: { marca: string; categoria: string }[]) => {
+    setMarcas((prev) =>
+      Array.from(new Set([...prev, ...items.map((i) => i.marca)])).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    );
+    setCategorias((prev) =>
+      Array.from(new Set([...prev, ...items.map((i) => i.categoria)])).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    );
+  }, []);
+
+  const refreshSucursalData = useCallback(
+    async (authToken: string, idSucursal: number) => {
+      const [stockRes, valRes] = await Promise.all([
+        api.listStock(authToken, idSucursal),
+        api.getValorizacion(authToken, idSucursal),
+      ]);
+      const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
+        prod.lotes.map((l) => ({
+          ...l,
+          idSucursal,
+          idProducto: prod.idProducto,
+        })),
+      );
+      setStock((prev) => [...prev.filter((s) => s.idSucursal !== idSucursal), ...stockRes]);
+      setLotes((prev) => [...prev.filter((l) => l.idSucursal !== idSucursal), ...flatLotes]);
+      syncCatalogMetadata(stockRes);
+    },
+    [syncCatalogMetadata],
   );
 
+  const refreshAll = useCallback(async () => {
+    if (USE_MOCKS || !token || !usuario) return;
+    setLoading(true);
+    setError(null);
+    try {
+      if (usuario.rol === 'ENCARGADO' && usuario.idSucursal != null) {
+        const idSuc = usuario.idSucursal;
+        const [prodRes, stockRes, valRes, ventasRes, gastosRes, anotRes, contRes] =
+          await Promise.all([
+            api.listProductos(token),
+            api.listStock(token, idSuc),
+            api.getValorizacion(token, idSuc),
+            api.listVentas(token, idSuc),
+            api.listGastos(token, idSuc),
+            api.listAnotaciones(token, idSuc),
+            api.listContactos(token, idSuc),
+          ]);
+        const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
+          prod.lotes.map((l) => ({
+            ...l,
+            idSucursal: idSuc,
+            idProducto: prod.idProducto,
+          })),
+        );
+        setSucursales([
+          {
+            idSucursal: idSuc,
+            nombre: usuario.sucursalNombre ?? `Sucursal ${idSuc}`,
+            direccion: '',
+            activa: true,
+          },
+        ]);
+        setStock(stockRes);
+        setLotes(flatLotes);
+        setVentas(ventasRes);
+        setGastos(gastosRes);
+        setAnotaciones(anotRes);
+        setContactos(contRes);
+        syncCatalogMetadata([...prodRes, ...stockRes]);
+      } else if (usuario.rol === 'ADMINISTRADOR') {
+        const [sucRes, encRes, prodRes, alertasRes] = await Promise.all([
+          api.listSucursales(token),
+          api.listEncargados(token),
+          api.listProductos(token),
+          api.listAlertas(token),
+        ]);
+        setSucursales(sucRes);
+        setEncargados(encRes);
+        setAlertasFromApi(alertasRes);
+
+        const activas = sucRes.filter((s) => s.activa);
+        const branchBundles = await Promise.all(
+          activas.map(async (s) => {
+            const [stockRes, valRes, ventasRes, gastosRes] = await Promise.all([
+              api.listStock(token, s.idSucursal),
+              api.getValorizacion(token, s.idSucursal),
+              api.listVentas(token, s.idSucursal),
+              api.listGastos(token, s.idSucursal),
+            ]);
+            const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
+              prod.lotes.map((l) => ({
+                ...l,
+                idSucursal: s.idSucursal,
+                idProducto: prod.idProducto,
+              })),
+            );
+            return { stockRes, flatLotes, ventasRes, gastosRes };
+          }),
+        );
+
+        const allStock = branchBundles.flatMap((b) => b.stockRes);
+        setStock(allStock);
+        setLotes(branchBundles.flatMap((b) => b.flatLotes));
+        setVentas(
+          branchBundles
+            .flatMap((b) => b.ventasRes)
+            .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
+        );
+        setGastos(branchBundles.flatMap((b) => b.gastosRes));
+        syncCatalogMetadata([...prodRes, ...allStock]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al cargar datos del servidor.');
+    } finally {
+      setLoading(false);
+    }
+  }, [token, usuario, syncCatalogMetadata]);
+
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    if (!token || !usuario) {
+      setSucursales([]);
+      setEncargados([]);
+      setStock([]);
+      setLotes([]);
+      setVentas([]);
+      setAjustes([]);
+      setGastos([]);
+      setAnotaciones([]);
+      setContactos([]);
+      setAlertasFromApi([]);
+      setMarcas([]);
+      setCategorias([]);
+      setError(null);
+      return;
+    }
+    void refreshAll();
+  }, [token, usuario?.idUsuario, refreshAll]);
+
   function registrarMarca(nombre: string): string {
-    const clean = nombre.trim();
-    if (!clean) return 'Genérica';
-    const existing = marcas.find((m) => m.toLowerCase() === clean.toLowerCase());
+    const trimmed = nombre.trim();
+    if (!trimmed) return '';
+    const existing = marcas.find((m) => m.toLowerCase() === trimmed.toLowerCase());
     if (existing) return existing;
-    setMarcas((prev) => [...prev, clean]);
-    return clean;
+    setMarcas((prev) => [...prev, trimmed].sort((a, b) => a.localeCompare(b)));
+    return trimmed;
   }
 
   function registrarCategoria(nombre: string): string {
-    const clean = nombre.trim();
-    if (!clean) return 'Alimento';
-    const existing = categorias.find((c) => c.toLowerCase() === clean.toLowerCase());
+    const trimmed = nombre.trim();
+    if (!trimmed) return '';
+    const existing = categorias.find((c) => c.toLowerCase() === trimmed.toLowerCase());
     if (existing) return existing;
-    setCategorias((prev) => [...prev, clean]);
-    return clean;
+    setCategorias((prev) => [...prev, trimmed].sort((a, b) => a.localeCompare(b)));
+    return trimmed;
   }
 
-  const alertas = useMemo<AlertaActiva[]>(() => {
-    const out: AlertaActiva[] = [];
-    for (const s of stock) {
-      if (s.activo && (s.estadoStock === 'BAJO' || s.estadoStock === 'AGOTADO')) {
-        const suc = sucursales.find((x) => x.idSucursal === s.idSucursal);
-        out.push({
-          id: `stock-${s.idSucursal}-${s.idProducto}`,
-          idSucursal: s.idSucursal,
-          sucursalNombre: suc?.nombre ?? `Sucursal ${s.idSucursal}`,
-          tipo: 'STOCK_BAJO',
-          mensaje: `${s.nombre} (${s.pesoBolsaKg} kg): ${s.cantidadDisponibleKg.toFixed(2)} kg disponibles (mín. ${s.stockMinimoKg} kg)`,
-        });
-      }
-    }
-    return out;
-  }, [stock, sucursales]);
-
-  function obtenerUltimoPrecioCompraKg(idSucursal: number, idProducto: number): number | null {
-    const match = lotes
-      .filter((l) => l.idSucursal === idSucursal && l.idProducto === idProducto)
-      .sort((a, b) => b.idLote - a.idLote);
-    return match[0]?.precioCompraKg ?? null;
-  }
-
-  function obtenerRemanenteBolsa(idSucursal: number, idProducto: number) {
-    const prod = stock.find((s) => s.idSucursal === idSucursal && s.idProducto === idProducto);
-    const activeLotes = lotes
-      .filter((l) => l.idSucursal === idSucursal && l.idProducto === idProducto && l.cantidadRestanteKg > 0)
-      .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote);
-    const oldest = activeLotes[0];
-    if (!prod || !oldest) return null;
-
-    const remainder = Number((oldest.cantidadRestanteKg % prod.pesoBolsaKg).toFixed(3));
-    const cantidadSugeridaKg = remainder > 0 ? remainder : Math.min(oldest.cantidadRestanteKg, prod.pesoBolsaKg);
-    return { idLote: oldest.idLote, cantidadSugeridaKg };
-  }
-
-  function registrarVenta(
+  async function registrarVenta(
     idSucursal: number,
     vendedorNombre: string,
-    itemsInput: VentaItemInput[],
-  ): VentaRegistrada {
-    if (itemsInput.length === 0) {
-      throw new Error('Agregá al menos un producto a la venta.');
+    items: VentaItemInput[],
+  ): Promise<VentaRegistrada> {
+    if (!USE_MOCKS && token) {
+      const nuevaVenta = await api.createVenta(token, items);
+      setVentas((prev) => [nuevaVenta, ...prev]);
+      await refreshSucursalData(token, idSucursal);
+      return nuevaVenta;
     }
 
-    const nextLotes = lotes.map((l) => ({ ...l }));
+    // Fallback mock
     const nextStock = stock.map((s) => ({ ...s }));
-    const nextAjustes: AjusteStock[] = [];
-    const detalleItems: VentaRegistrada['items'] = [];
-    let total = 0;
+    const nextLotes = lotes
+      .map((l) => ({ ...l }))
+      .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote);
+
+    const detalles: VentaRegistrada['items'] = [];
+    let totalVenta = 0;
     let costoFifoTotal = 0;
 
-    for (const input of itemsInput) {
-      const prod = nextStock.find((s) => s.idSucursal === idSucursal && s.idProducto === input.idProducto);
-      if (!prod || !prod.activo) {
-        throw new Error('Producto no disponible en esta sucursal.');
-      }
-      if (input.cantidad <= 0) {
-        throw new Error(`La cantidad para ${prod.nombre} debe ser mayor a cero.`);
-      }
+    for (const input of items) {
+      const stockIdx = nextStock.findIndex(
+        (s) => s.idSucursal === idSucursal && s.idProducto === input.idProducto,
+      );
+      if (stockIdx === -1) throw new Error('Producto no encontrado en sucursal.');
+      const prod = nextStock[stockIdx];
+      if (!prod.activo) throw new Error(`El producto ${prod.nombre} está inactivo.`);
 
-      const kgDescontados =
-        input.formato === 'BOLSA'
-          ? Number((input.cantidad * prod.pesoBolsaKg).toFixed(3))
-          : Number(input.cantidad.toFixed(3));
+      const kgSolicitados =
+        input.formato === 'BOLSA' ? input.cantidad * prod.pesoBolsaKg : input.cantidad;
+      if (kgSolicitados <= 0) throw new Error('La cantidad debe ser mayor a cero.');
+      if (prod.cantidadDisponibleKg + 1e-6 < kgSolicitados) {
+        throw new Error(`Stock insuficiente para ${prod.nombre}.`);
+      }
 
       const precioBase =
         input.formato === 'BOLSA' ? prod.precioVentaBolsa : prod.precioVentaKg;
-
       if (precioBase == null) {
-        throw new Error(`${prod.nombre} no tiene precio configurado para formato ${input.formato}.`);
+        throw new Error(`El producto ${prod.nombre} no tiene precio para ${input.formato}.`);
       }
-      const promoPct = prod.promocionPorcentaje && prod.promocionPorcentaje > 0 ? prod.promocionPorcentaje : 0;
-      const precioConPromo = Math.round(precioBase * (1 - promoPct / 100) * 100) / 100;
-      const subtotalCalculado = Math.round(input.cantidad * precioConPromo * 100) / 100;
+
+      const promo = prod.promocionPorcentaje ?? 0;
+      const precioEfectivo = Number((precioBase * (1 - promo / 100)).toFixed(2));
+      const subtotalCalculado = Number((precioEfectivo * input.cantidad).toFixed(2));
       const subtotalFinal =
-        input.subtotalManual != null && input.subtotalManual > 0
-          ? Math.round(input.subtotalManual * 100) / 100
+        input.subtotalManual && input.subtotalManual > 0
+          ? Number(input.subtotalManual.toFixed(2))
           : subtotalCalculado;
-      const precioAplicado = Math.round((subtotalFinal / input.cantidad) * 100) / 100;
-      const subtotalLista = Math.round(precioBase * input.cantidad * 100) / 100;
-      const descuentoPromocion = Math.max(0, Math.round((subtotalLista - subtotalFinal) * 100) / 100);
-      if (kgDescontados > prod.cantidadDisponibleKg + 1e-6) {
-        throw new Error(
-          `Stock insuficiente para ${prod.nombre}: disponible ${prod.cantidadDisponibleKg.toFixed(2)} kg.`,
-        );
+      const descuentoPromocion = Number(
+        ((precioBase - precioEfectivo) * input.cantidad).toFixed(2),
+      );
+
+      let porConsumir = kgSolicitados;
+      let costoItem = 0;
+      for (const lote of nextLotes) {
+        if (lote.idSucursal !== idSucursal || lote.idProducto !== input.idProducto) continue;
+        if (lote.cantidadRestanteKg <= 0) continue;
+        if (porConsumir <= 0) break;
+        const toma = Math.min(lote.cantidadRestanteKg, porConsumir);
+        lote.cantidadRestanteKg = Number((lote.cantidadRestanteKg - toma).toFixed(3));
+        porConsumir = Number((porConsumir - toma).toFixed(3));
+        costoItem += toma * lote.precioCompraKg;
       }
 
-      // Consumo FIFO
-      let porDescontar = kgDescontados;
-      const productLotes = nextLotes
-        .filter((l) => l.idSucursal === idSucursal && l.idProducto === input.idProducto && l.cantidadRestanteKg > 0)
-        .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote);
-
-      for (const lote of productLotes) {
-        if (porDescontar <= 0) break;
-        const usado = Math.min(lote.cantidadRestanteKg, porDescontar);
-        lote.cantidadRestanteKg = Number((lote.cantidadRestanteKg - usado).toFixed(3));
-        porDescontar = Number((porDescontar - usado).toFixed(3));
-        costoFifoTotal += usado * lote.precioCompraKg;
-      }
-
-      prod.cantidadDisponibleKg = Number((prod.cantidadDisponibleKg - kgDescontados).toFixed(3));
-
-      // Si se activó el toggle "Terminar bolsa", saldar el remanente de la bolsa abierta como merma
-      if (input.terminarBolsa) {
-        const activeLote = nextLotes
-          .filter((l) => l.idSucursal === idSucursal && l.idProducto === input.idProducto && l.cantidadRestanteKg > 0)
-          .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote)[0];
-
-        if (activeLote) {
-          const rem = Number((activeLote.cantidadRestanteKg % prod.pesoBolsaKg).toFixed(3));
-          const mermaKg = rem > 0 ? rem : Math.min(activeLote.cantidadRestanteKg, prod.pesoBolsaKg);
-          if (mermaKg > 0) {
-            activeLote.cantidadRestanteKg = Number((activeLote.cantidadRestanteKg - mermaKg).toFixed(3));
-            prod.cantidadDisponibleKg = Number(Math.max(0, prod.cantidadDisponibleKg - mermaKg).toFixed(3));
-            nextAjustes.push({
-              idAjuste: ajustes.length + nextAjustes.length + 1,
-              idSucursal,
-              idProducto: prod.idProducto,
-              productoNombre: prod.nombre,
-              idLote: activeLote.idLote,
-              tipo: 'MERMA_CIERRE_BOLSA',
-              cantidadKg: mermaKg,
-              costoMerma: Math.round(mermaKg * activeLote.precioCompraKg * 100) / 100,
-              motivo: 'Cierre de bolsa al vender',
-              fechaHora: new Date().toISOString(),
-            });
-          }
-        }
-      }
-
-      prod.bolsasEquivalentes = Number((prod.cantidadDisponibleKg / prod.pesoBolsaKg).toFixed(3));
+      prod.cantidadDisponibleKg = Number((prod.cantidadDisponibleKg - kgSolicitados).toFixed(3));
+      prod.bolsasEquivalentes = Number((prod.cantidadDisponibleKg / prod.pesoBolsaKg).toFixed(2));
       prod.estadoStock = computeEstado(prod);
 
-      const subtotal = subtotalFinal;
-      total += subtotal;
+      totalVenta += subtotalFinal;
+      costoFifoTotal += costoItem;
 
-      detalleItems.push({
+      detalles.push({
         idProducto: prod.idProducto,
         productoNombre: `${prod.nombre} (${prod.pesoBolsaKg} kg)`,
         formato: input.formato,
         cantidad: input.cantidad,
-        kgDescontados,
-        precioAplicado,
+        kgDescontados: kgSolicitados,
+        precioAplicado: precioEfectivo,
         descuentoPromocion,
-        subtotal,
+        subtotal: subtotalFinal,
       });
     }
 
     const nuevaVenta: VentaRegistrada = {
-      idVenta: (ventas[0]?.idVenta ?? 400) + 1,
+      idVenta: Math.max(0, ...ventas.map((v) => v.idVenta)) + 1,
       idSucursal,
       fechaHora: new Date().toISOString(),
       vendedorNombre,
-      total: Math.round(total * 100) / 100,
-      costoFifoTotal: Math.round(costoFifoTotal * 100) / 100,
-      items: detalleItems,
+      total: Number(totalVenta.toFixed(2)),
+      costoFifoTotal: Number(costoFifoTotal.toFixed(2)),
+      items: detalles,
     };
 
-    setLotes(nextLotes);
     setStock(nextStock);
-    if (nextAjustes.length > 0) {
-      setAjustes((prev) => [...nextAjustes, ...prev]);
-    }
+    setLotes(nextLotes);
     setVentas((prev) => [nuevaVenta, ...prev]);
     return nuevaVenta;
   }
 
-  function terminarBolsa(idSucursal: number, idProducto: number, cantidadKg: number, motivo: string): AjusteStock {
-    if (cantidadKg <= 0) {
-      throw new Error('La cantidad de merma debe ser mayor a cero.');
-    }
-    const nextLotes = lotes.map((l) => ({ ...l }));
-    const nextStock = stock.map((s) => ({ ...s }));
-    const prod = nextStock.find((s) => s.idSucursal === idSucursal && s.idProducto === idProducto);
-    const oldest = nextLotes
-      .filter((l) => l.idSucursal === idSucursal && l.idProducto === idProducto && l.cantidadRestanteKg > 0)
-      .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote)[0];
-
-    if (!prod || !oldest) {
-      throw new Error('No hay lotes activos con saldo disponible para cerrar.');
-    }
-    if (cantidadKg > oldest.cantidadRestanteKg + 1e-6) {
-      throw new Error(`La merma no puede superar el saldo del lote (${oldest.cantidadRestanteKg} kg).`);
+  async function obtenerRemanenteBolsa(idSucursal: number, idProducto: number) {
+    if (!USE_MOCKS && token) {
+      try {
+        const res = await api.getRemanenteBolsa(token, idSucursal, idProducto);
+        return { idLote: res.idLote, cantidadSugeridaKg: res.cantidadSugeridaKg };
+      } catch {
+        return null;
+      }
     }
 
-    oldest.cantidadRestanteKg = Number((oldest.cantidadRestanteKg - cantidadKg).toFixed(3));
-    prod.cantidadDisponibleKg = Number(Math.max(0, prod.cantidadDisponibleKg - cantidadKg).toFixed(3));
-    prod.bolsasEquivalentes = Number((prod.cantidadDisponibleKg / prod.pesoBolsaKg).toFixed(3));
-    prod.estadoStock = computeEstado(prod);
+    const prod = stock.find((s) => s.idSucursal === idSucursal && s.idProducto === idProducto);
+    if (!prod) return null;
+    const candidatos = lotes
+      .filter(
+        (l) =>
+          l.idSucursal === idSucursal &&
+          l.idProducto === idProducto &&
+          l.cantidadRestanteKg > 0,
+      )
+      .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote);
+    if (candidatos.length === 0) return null;
+    const lote = candidatos[0];
+    const mod = Number((lote.cantidadRestanteKg % prod.pesoBolsaKg).toFixed(3));
+    const cantidadSugeridaKg =
+      mod > 0 ? mod : Math.min(lote.cantidadRestanteKg, prod.pesoBolsaKg);
+    return { idLote: lote.idLote, cantidadSugeridaKg };
+  }
+
+  async function terminarBolsa(
+    idSucursal: number,
+    idProducto: number,
+    cantidadKg: number,
+    motivo: string,
+  ): Promise<AjusteStock> {
+    if (!USE_MOCKS && token) {
+      const ajuste = await api.createAjuste(token, idSucursal, {
+        idProducto,
+        tipo: 'MERMA_CIERRE_BOLSA',
+        cantidadKg,
+        motivo: motivo.trim() || 'Cierre de bolsa abierta',
+      });
+      setAjustes((prev) => [ajuste, ...prev]);
+      await refreshSucursalData(token, idSucursal);
+      return ajuste;
+    }
+
+    const prod = stock.find((s) => s.idSucursal === idSucursal && s.idProducto === idProducto);
+    if (!prod) throw new Error('Producto no encontrado.');
+    const candidatos = lotes
+      .filter(
+        (l) =>
+          l.idSucursal === idSucursal &&
+          l.idProducto === idProducto &&
+          l.cantidadRestanteKg > 0,
+      )
+      .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote);
+    if (candidatos.length === 0) throw new Error('No hay lotes activos para ajustar.');
+
+    const targetLote = candidatos[0];
+    if (cantidadKg > targetLote.cantidadRestanteKg + 1e-6) {
+      throw new Error('La cantidad supera el saldo restante del lote más antiguo.');
+    }
+
+    const costoMerma = Number((cantidadKg * targetLote.precioCompraKg).toFixed(2));
+    setLotes((prev) =>
+      prev.map((l) =>
+        l.idLote === targetLote.idLote
+          ? {
+              ...l,
+              cantidadRestanteKg: Number(
+                Math.max(0, l.cantidadRestanteKg - cantidadKg).toFixed(3),
+              ),
+            }
+          : l,
+      ),
+    );
+    setStock((prev) =>
+      prev.map((s) => {
+        if (s.idSucursal !== idSucursal || s.idProducto !== idProducto) return s;
+        const disp = Number(Math.max(0, s.cantidadDisponibleKg - cantidadKg).toFixed(3));
+        const updated = {
+          ...s,
+          cantidadDisponibleKg: disp,
+          bolsasEquivalentes: Number((disp / s.pesoBolsaKg).toFixed(2)),
+        };
+        return { ...updated, estadoStock: computeEstado(updated) };
+      }),
+    );
 
     const ajuste: AjusteStock = {
-      idAjuste: ajustes.length + 1,
+      idAjuste: Math.max(0, ...ajustes.map((a) => a.idAjuste)) + 1,
       idSucursal,
       idProducto,
       productoNombre: prod.nombre,
-      idLote: oldest.idLote,
+      idLote: targetLote.idLote,
       tipo: 'MERMA_CIERRE_BOLSA',
       cantidadKg,
-      costoMerma: Math.round(cantidadKg * oldest.precioCompraKg * 100) / 100,
-      motivo: motivo.trim() || 'Cierre físico de bolsa en mostrador',
+      costoMerma,
+      motivo: motivo.trim() || 'Cierre de bolsa abierta',
       fechaHora: new Date().toISOString(),
     };
-
-    setLotes(nextLotes);
-    setStock(nextStock);
     setAjustes((prev) => [ajuste, ...prev]);
     return ajuste;
   }
 
-  function ingresarLote(params: {
+  async function ingresarLote(params: {
     idSucursal: number;
     idProducto: number;
     unidadIngreso: 'BOLSA' | 'KG';
@@ -365,29 +597,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     precioCompraUnitario: number;
     esStockInicial: boolean;
   }) {
-    if (params.cantidad <= 0 || params.precioCompraUnitario <= 0) {
-      throw new Error('Cantidad y costo de compra deben ser mayores a cero.');
-    }
-    const prod = stock.find((s) => s.idSucursal === params.idSucursal && s.idProducto === params.idProducto);
-    if (!prod) {
-      throw new Error('Producto no encontrado en esta sucursal.');
+    if (!USE_MOCKS && token) {
+      await api.createLote(token, params.idSucursal, {
+        idProducto: params.idProducto,
+        unidadIngreso: params.unidadIngreso,
+        cantidad: params.cantidad,
+        precioCompraUnitario: params.precioCompraUnitario,
+        esStockInicial: params.esStockInicial,
+      });
+      await refreshSucursalData(token, params.idSucursal);
+      return;
     }
 
-    const cantidadIngresadaKg =
+    const prod = stock.find(
+      (s) => s.idSucursal === params.idSucursal && s.idProducto === params.idProducto,
+    );
+    if (!prod) throw new Error('Producto no encontrado en sucursal.');
+
+    const kgIngresados =
       params.unidadIngreso === 'BOLSA'
-        ? Number((params.cantidad * prod.pesoBolsaKg).toFixed(3))
-        : Number(params.cantidad.toFixed(3));
+        ? params.cantidad * prod.pesoBolsaKg
+        : params.cantidad;
     const precioCompraKg =
       params.unidadIngreso === 'BOLSA'
-        ? Math.round((params.precioCompraUnitario / prod.pesoBolsaKg) * 100) / 100
-        : params.precioCompraUnitario;
+        ? Number((params.precioCompraUnitario / prod.pesoBolsaKg).toFixed(2))
+        : Number(params.precioCompraUnitario.toFixed(2));
 
     const nuevoLote: LoteItem = {
-      idLote: (lotes[lotes.length - 1]?.idLote ?? 100) + 1,
+      idLote: Math.max(0, ...lotes.map((l) => l.idLote)) + 1,
       idSucursal: params.idSucursal,
       idProducto: params.idProducto,
-      cantidadIngresadaKg,
-      cantidadRestanteKg: cantidadIngresadaKg,
+      cantidadIngresadaKg: kgIngresados,
+      cantidadRestanteKg: kgIngresados,
       precioCompraKg,
       esStockInicial: params.esStockInicial,
       fechaIngreso: new Date().toISOString().slice(0, 10),
@@ -397,18 +638,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setStock((prev) =>
       prev.map((s) => {
         if (s.idSucursal !== params.idSucursal || s.idProducto !== params.idProducto) return s;
-        const cantidadDisponibleKg = Number((s.cantidadDisponibleKg + cantidadIngresadaKg).toFixed(3));
+        const disp = Number((s.cantidadDisponibleKg + kgIngresados).toFixed(3));
         const updated = {
           ...s,
-          cantidadDisponibleKg,
-          bolsasEquivalentes: Number((cantidadDisponibleKg / s.pesoBolsaKg).toFixed(3)),
+          cantidadDisponibleKg: disp,
+          bolsasEquivalentes: Number((disp / s.pesoBolsaKg).toFixed(2)),
         };
         return { ...updated, estadoStock: computeEstado(updated) };
       }),
     );
   }
 
-  function crearProductoEnSucursal(params: {
+  async function crearProductoEnSucursal(params: {
     idSucursal: number;
     nombre: string;
     marca: string;
@@ -417,34 +658,103 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     precioVentaBolsa: number | null;
     precioVentaKg: number | null;
     stockMinimoKg: number;
-  }): StockSucursalItem {
-    if (!params.nombre.trim() || params.pesoBolsaKg <= 0) {
-      throw new Error('Nombre y peso de bolsa (> 0) son obligatorios.');
+  }): Promise<StockSucursalItem> {
+    if (!USE_MOCKS && token) {
+      const producto = await api.createProducto(token, {
+        nombre: params.nombre.trim(),
+        marca: params.marca.trim(),
+        categoria: params.categoria.trim(),
+        pesoBolsaKg: params.pesoBolsaKg,
+      });
+      const stockItem = await api.updatePrecios(token, params.idSucursal, producto.idProducto, {
+        precioVentaBolsa: params.precioVentaBolsa,
+        precioVentaKg: params.precioVentaKg,
+        stockMinimoKg: params.stockMinimoKg,
+      });
+      setStock((prev) => [...prev, stockItem]);
+      syncCatalogMetadata([stockItem]);
+      return stockItem;
     }
-    if (params.precioVentaBolsa == null && params.precioVentaKg == null) {
-      throw new Error('Definí al menos un precio (por bolsa o por kg).');
-    }
-    const maxId = stock.reduce((acc, item) => Math.max(acc, item.idProducto), 0);
+
+    const marcaNorm = registrarMarca(params.marca);
+    const catNorm = registrarCategoria(params.categoria);
+    const nextId = Math.max(100, ...stock.map((s) => s.idProducto)) + 1;
+
     const nuevo: StockSucursalItem = {
       idSucursal: params.idSucursal,
-      idProducto: maxId + 1,
+      idProducto: nextId,
       nombre: params.nombre.trim(),
-      marca: params.marca.trim() || 'Genérica',
-      categoria: params.categoria.trim() || 'Alimento',
+      marca: marcaNorm || params.marca.trim(),
+      categoria: catNorm || params.categoria.trim(),
       pesoBolsaKg: params.pesoBolsaKg,
       cantidadDisponibleKg: 0,
       bolsasEquivalentes: 0,
       precioVentaBolsa: params.precioVentaBolsa,
       precioVentaKg: params.precioVentaKg,
-      stockMinimoKg: Math.max(0, params.stockMinimoKg),
+      promocionPorcentaje: null,
+      stockMinimoKg: params.stockMinimoKg,
       activo: true,
       estadoStock: 'AGOTADO',
     };
-    setStock((prev) => [nuevo, ...prev]);
+    setStock((prev) => [...prev, nuevo]);
     return nuevo;
   }
 
-  function actualizarPrecios(params: {
+  async function editarProducto(params: {
+    idProducto: number;
+    nombre: string;
+    marca: string;
+    categoria: string;
+    pesoBolsaKg: number;
+  }) {
+    if (!USE_MOCKS && token) {
+      const updated = await api.updateProducto(token, params.idProducto, {
+        nombre: params.nombre.trim(),
+        marca: params.marca.trim(),
+        categoria: params.categoria.trim(),
+        pesoBolsaKg: params.pesoBolsaKg,
+      });
+      setStock((prev) =>
+        prev.map((s) =>
+          s.idProducto === params.idProducto
+            ? {
+                ...s,
+                nombre: updated.nombre,
+                marca: updated.marca,
+                categoria: updated.categoria,
+                pesoBolsaKg: updated.pesoBolsaKg,
+                bolsasEquivalentes: Number(
+                  (s.cantidadDisponibleKg / updated.pesoBolsaKg).toFixed(2),
+                ),
+              }
+            : s,
+        ),
+      );
+      syncCatalogMetadata([updated]);
+      return;
+    }
+
+    const marcaNorm = registrarMarca(params.marca);
+    const catNorm = registrarCategoria(params.categoria);
+    setStock((prev) =>
+      prev.map((s) =>
+        s.idProducto === params.idProducto
+          ? {
+              ...s,
+              nombre: params.nombre.trim(),
+              marca: marcaNorm || params.marca.trim(),
+              categoria: catNorm || params.categoria.trim(),
+              pesoBolsaKg: params.pesoBolsaKg,
+              bolsasEquivalentes: Number(
+                (s.cantidadDisponibleKg / params.pesoBolsaKg).toFixed(2),
+              ),
+            }
+          : s,
+      ),
+    );
+  }
+
+  async function actualizarPrecios(params: {
     idSucursal: number;
     idProducto: number;
     precioVentaBolsa: number | null;
@@ -452,32 +762,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     promocionPorcentaje?: number | null;
     stockMinimoKg: number;
   }) {
-    const prod = stock.find((s) => s.idSucursal === params.idSucursal && s.idProducto === params.idProducto);
-    if (!prod) throw new Error('Producto no encontrado.');
-    const promo = params.promocionPorcentaje && params.promocionPorcentaje > 0 ? params.promocionPorcentaje : 0;
-    if (promo >= 100 || promo < 0) {
-      throw new Error('El porcentaje de promoción debe estar entre 0% y 99%.');
+    if (!USE_MOCKS && token) {
+      const updated = await api.updatePrecios(token, params.idSucursal, params.idProducto, {
+        precioVentaBolsa: params.precioVentaBolsa,
+        precioVentaKg: params.precioVentaKg,
+        promocionPorcentaje: params.promocionPorcentaje ?? null,
+        stockMinimoKg: params.stockMinimoKg,
+      });
+      setStock((prev) =>
+        prev.map((s) =>
+          s.idSucursal === params.idSucursal && s.idProducto === params.idProducto ? updated : s,
+        ),
+      );
+      return;
     }
-    const factor = 1 - promo / 100;
-    const minCostoKg = obtenerUltimoPrecioCompraKg(params.idSucursal, params.idProducto);
-    if (minCostoKg != null) {
-      if (params.precioVentaKg != null && params.precioVentaKg * factor < minCostoKg) {
-        throw new Error(`Con la promoción, el precio por kg queda debajo del costo ($${minCostoKg}/kg).`);
-      }
-      if (params.precioVentaBolsa != null && (params.precioVentaBolsa * factor) / prod.pesoBolsaKg < minCostoKg) {
+
+    const ultimoCosto = obtenerUltimoPrecioCompraKg(params.idSucursal, params.idProducto);
+    if (ultimoCosto !== null) {
+      const promo = params.promocionPorcentaje ?? 0;
+      const factor = 1 - promo / 100;
+      const prod = stock.find(
+        (s) => s.idSucursal === params.idSucursal && s.idProducto === params.idProducto,
+      );
+      if (params.precioVentaKg != null && params.precioVentaKg * factor < ultimoCosto) {
         throw new Error(
-          `Con la promoción, el precio por bolsa queda debajo de $${minCostoKg}/kg (último lote).`,
+          `El precio efectivo por kg ($${Math.round(params.precioVentaKg * factor)}) no puede ser menor al último costo de compra ($${ultimoCosto}/kg).`,
+        );
+      }
+      if (
+        params.precioVentaBolsa != null &&
+        prod &&
+        (params.precioVentaBolsa * factor) / prod.pesoBolsaKg < ultimoCosto
+      ) {
+        throw new Error(
+          `El precio efectivo por bolsa equivale a menos que el último costo de compra ($${ultimoCosto}/kg).`,
         );
       }
     }
+
     setStock((prev) =>
       prev.map((s) => {
         if (s.idSucursal !== params.idSucursal || s.idProducto !== params.idProducto) return s;
-        const updated = {
+        const updated: StockSucursalItem = {
           ...s,
           precioVentaBolsa: params.precioVentaBolsa,
           precioVentaKg: params.precioVentaKg,
-          promocionPorcentaje: promo > 0 ? promo : null,
+          promocionPorcentaje: params.promocionPorcentaje ?? null,
           stockMinimoKg: params.stockMinimoKg,
         };
         return { ...updated, estadoStock: computeEstado(updated) };
@@ -485,7 +815,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  function toggleActivoProducto(idSucursal: number, idProducto: number, activo: boolean) {
+  async function toggleActivoProducto(idSucursal: number, idProducto: number, activo: boolean) {
+    if (!USE_MOCKS && token) {
+      if (activo) {
+        throw new Error('La reactivación de productos dados de baja no está habilitada en la API.');
+      }
+      const updated = await api.bajaProductoSucursal(token, idSucursal, idProducto, true);
+      setStock((prev) =>
+        prev.map((s) =>
+          s.idSucursal === idSucursal && s.idProducto === idProducto ? updated : s,
+        ),
+      );
+      return;
+    }
+
     setStock((prev) =>
       prev.map((s) => {
         if (s.idSucursal !== idSucursal || s.idProducto !== idProducto) return s;
@@ -495,183 +838,311 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  function registrarGasto(idSucursal: number, descripcion: string, monto: number, periodo: string) {
-    if (!descripcion.trim() || !Number.isFinite(monto) || monto <= 0) {
-      throw new Error('Descripción y monto mayor a cero son obligatorios.');
-    }
-    setGastos((prev) => [
-      { idGasto: (prev[0]?.idGasto ?? 0) + 1, idSucursal, descripcion: descripcion.trim(), monto, periodo },
-      ...prev,
-    ]);
+  function obtenerUltimoPrecioCompraKg(idSucursal: number, idProducto: number): number | null {
+    const prodLotes = lotes
+      .filter((l) => l.idSucursal === idSucursal && l.idProducto === idProducto)
+      .sort((a, b) => b.idLote - a.idLote);
+    return prodLotes.length > 0 ? prodLotes[0].precioCompraKg : null;
   }
 
-  function editarGasto(idGasto: number, descripcion: string, monto: number, periodo: string) {
-    if (!descripcion.trim() || !Number.isFinite(monto) || monto <= 0) {
-      throw new Error('Descripción y monto mayor a cero son obligatorios.');
+  async function registrarGasto(
+    idSucursal: number,
+    descripcion: string,
+    monto: number,
+    periodo: string,
+  ) {
+    if (!USE_MOCKS && token) {
+      const creado = await api.createGasto(token, idSucursal, { descripcion, monto, periodo });
+      setGastos((prev) => [creado, ...prev]);
+      return;
     }
+
+    const nuevo: GastoFijo = {
+      idGasto: Math.max(0, ...gastos.map((g) => g.idGasto)) + 1,
+      idSucursal,
+      descripcion,
+      monto,
+      periodo,
+    };
+    setGastos((prev) => [nuevo, ...prev]);
+  }
+
+  async function editarGasto(
+    idGasto: number,
+    descripcion: string,
+    monto: number,
+    periodo: string,
+  ) {
+    if (!USE_MOCKS && token) {
+      const target = gastos.find((g) => g.idGasto === idGasto);
+      const idSuc = target?.idSucursal ?? usuario?.idSucursal;
+      if (!idSuc) throw new Error('Sucursal no identificada para editar el gasto.');
+      const actualizado = await api.updateGasto(token, idSuc, idGasto, {
+        descripcion,
+        monto,
+        periodo,
+      });
+      setGastos((prev) => prev.map((g) => (g.idGasto === idGasto ? actualizado : g)));
+      return;
+    }
+
     setGastos((prev) =>
-      prev.map((g) =>
-        g.idGasto === idGasto ? { ...g, descripcion: descripcion.trim(), monto, periodo } : g,
-      ),
+      prev.map((g) => (g.idGasto === idGasto ? { ...g, descripcion, monto, periodo } : g)),
     );
   }
 
-  function eliminarGasto(idGasto: number) {
+  async function eliminarGasto(idGasto: number) {
+    if (!USE_MOCKS && token) {
+      const target = gastos.find((g) => g.idGasto === idGasto);
+      const idSuc = target?.idSucursal ?? usuario?.idSucursal;
+      if (!idSuc) throw new Error('Sucursal no identificada para eliminar el gasto.');
+      await api.deleteGasto(token, idSuc, idGasto);
+      setGastos((prev) => prev.filter((g) => g.idGasto !== idGasto));
+      return;
+    }
+
     setGastos((prev) => prev.filter((g) => g.idGasto !== idGasto));
   }
 
-  function crearAnotacion(idSucursal: number, autorNombre: string, contenido: string) {
-    if (!contenido.trim()) throw new Error('La anotación no puede estar vacía.');
-    setAnotaciones((prev) => [
-      {
-        idAnotacion: (prev[0]?.idAnotacion ?? 0) + 1,
-        idSucursal,
-        autorNombre,
-        contenido: contenido.trim(),
-        fechaCreacion: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+  async function crearAnotacion(idSucursal: number, autorNombre: string, contenido: string) {
+    if (!USE_MOCKS && token) {
+      const creada = await api.createAnotacion(token, idSucursal, contenido);
+      setAnotaciones((prev) => [creada, ...prev]);
+      return;
+    }
+
+    const nueva: Anotacion = {
+      idAnotacion: Math.max(0, ...anotaciones.map((a) => a.idAnotacion)) + 1,
+      idSucursal,
+      autorNombre,
+      contenido,
+      fechaCreacion: new Date().toISOString(),
+    };
+    setAnotaciones((prev) => [nueva, ...prev]);
   }
 
-  function editarAnotacion(idAnotacion: number, contenido: string) {
-    if (!contenido.trim()) throw new Error('La anotación no puede estar vacía.');
+  async function editarAnotacion(idAnotacion: number, contenido: string) {
+    if (!USE_MOCKS && token) {
+      const target = anotaciones.find((a) => a.idAnotacion === idAnotacion);
+      const idSuc = target?.idSucursal ?? usuario?.idSucursal;
+      if (!idSuc) throw new Error('Sucursal no identificada para editar la anotación.');
+      const actualizada = await api.updateAnotacion(token, idSuc, idAnotacion, contenido);
+      setAnotaciones((prev) =>
+        prev.map((a) => (a.idAnotacion === idAnotacion ? actualizada : a)),
+      );
+      return;
+    }
+
     setAnotaciones((prev) =>
-      prev.map((a) =>
-        a.idAnotacion === idAnotacion
-          ? { ...a, contenido: contenido.trim(), fechaCreacion: new Date().toISOString() }
-          : a,
-      ),
+      prev.map((a) => (a.idAnotacion === idAnotacion ? { ...a, contenido } : a)),
     );
   }
 
-  function eliminarAnotacion(idAnotacion: number) {
+  async function eliminarAnotacion(idAnotacion: number) {
+    if (!USE_MOCKS && token) {
+      const target = anotaciones.find((a) => a.idAnotacion === idAnotacion);
+      const idSuc = target?.idSucursal ?? usuario?.idSucursal;
+      if (!idSuc) throw new Error('Sucursal no identificada para eliminar la anotación.');
+      await api.deleteAnotacion(token, idSuc, idAnotacion);
+      setAnotaciones((prev) => prev.filter((a) => a.idAnotacion !== idAnotacion));
+      return;
+    }
+
     setAnotaciones((prev) => prev.filter((a) => a.idAnotacion !== idAnotacion));
   }
 
-  function crearContacto(idSucursal: number, nombre: string, telefono: string, detalle?: string) {
-    if (!nombre.trim() || !telefono.trim()) {
-      throw new Error('Nombre y teléfono son obligatorios.');
+  async function crearContacto(
+    idSucursal: number,
+    nombre: string,
+    telefono: string,
+    detalle?: string,
+  ) {
+    if (!USE_MOCKS && token) {
+      const creado = await api.createContacto(token, idSucursal, { nombre, telefono, detalle });
+      setContactos((prev) => [...prev, creado]);
+      return;
     }
-    setContactos((prev) => [
-      {
-        idContacto: (prev[0]?.idContacto ?? 0) + 1,
-        idSucursal,
-        nombre: nombre.trim(),
-        telefono: telefono.trim(),
-        detalle: detalle?.trim() || undefined,
-      },
-      ...prev,
-    ]);
+
+    const nuevo: ContactoSucursal = {
+      idContacto: Math.max(0, ...contactos.map((c) => c.idContacto)) + 1,
+      idSucursal,
+      nombre: nombre.trim(),
+      telefono: telefono.trim(),
+      detalle: detalle?.trim() || undefined,
+    };
+    setContactos((prev) => [...prev, nuevo]);
   }
 
-  function eliminarContacto(idContacto: number) {
+  async function eliminarContacto(idContacto: number) {
+    if (!USE_MOCKS && token) {
+      const target = contactos.find((c) => c.idContacto === idContacto);
+      const idSuc = target?.idSucursal ?? usuario?.idSucursal;
+      if (!idSuc) throw new Error('Sucursal no identificada para eliminar el contacto.');
+      await api.deleteContacto(token, idSuc, idContacto);
+      setContactos((prev) => prev.filter((c) => c.idContacto !== idContacto));
+      return;
+    }
+
     setContactos((prev) => prev.filter((c) => c.idContacto !== idContacto));
   }
 
-  function crearSucursal(nombre: string, direccion: string) {
-    const clean = nombre.trim();
-    if (!clean || !direccion.trim()) throw new Error('Nombre y dirección son obligatorios.');
-    if (sucursales.some((s) => s.nombre.toLowerCase() === clean.toLowerCase())) {
-      throw new Error('Ya existe una sucursal con ese nombre.');
+  async function obtenerReporteMensual(
+    idSucursal: number,
+    periodo: string,
+  ): Promise<ReporteMensual | null> {
+    if (!USE_MOCKS && token) {
+      return api.getReporteMensual(token, idSucursal, periodo);
     }
-    setSucursales((prev) => [
-      ...prev,
-      { idSucursal: prev.length + 1, nombre: clean, direccion: direccion.trim(), activa: true },
-    ]);
+    return null;
   }
 
-  function editarSucursal(idSucursal: number, nombre: string, direccion: string) {
-    const clean = nombre.trim();
-    if (!clean || !direccion.trim()) throw new Error('Nombre y dirección son obligatorios.');
-    if (sucursales.some((s) => s.idSucursal !== idSucursal && s.nombre.toLowerCase() === clean.toLowerCase())) {
-      throw new Error('Ya existe otra sucursal con ese nombre.');
+  async function obtenerReporteConsolidado(periodo: string): Promise<ReporteConsolidado | null> {
+    if (!USE_MOCKS && token) {
+      return api.getReporteConsolidado(token, periodo);
     }
+    return null;
+  }
+
+  async function crearSucursal(nombre: string, direccion: string) {
+    if (!USE_MOCKS && token) {
+      const creada = await api.createSucursal(token, { nombre, direccion });
+      setSucursales((prev) => [...prev, creada]);
+      return;
+    }
+
+    const nueva: SucursalResumen = {
+      idSucursal: Math.max(0, ...sucursales.map((s) => s.idSucursal)) + 1,
+      nombre,
+      direccion,
+      activa: true,
+    };
+    setSucursales((prev) => [...prev, nueva]);
+  }
+
+  async function editarSucursal(idSucursal: number, nombre: string, direccion: string) {
+    if (!USE_MOCKS && token) {
+      const actualizada = await api.updateSucursal(token, idSucursal, { nombre, direccion });
+      setSucursales((prev) =>
+        prev.map((s) => (s.idSucursal === idSucursal ? actualizada : s)),
+      );
+      return;
+    }
+
     setSucursales((prev) =>
-      prev.map((s) => (s.idSucursal === idSucursal ? { ...s, nombre: clean, direccion: direccion.trim() } : s)),
+      prev.map((s) => (s.idSucursal === idSucursal ? { ...s, nombre, direccion } : s)),
     );
   }
 
-  function bajaSucursal(idSucursal: number) {
-    setSucursales((prev) => prev.map((s) => (s.idSucursal === idSucursal ? { ...s, activa: false } : s)));
-    setEncargados((prev) => prev.map((e) => (e.idSucursal === idSucursal ? { ...e, activo: false } : e)));
+  async function bajaSucursal(idSucursal: number) {
+    if (!USE_MOCKS && token) {
+      const actualizada = await api.bajaSucursal(token, idSucursal, true);
+      setSucursales((prev) =>
+        prev.map((s) => (s.idSucursal === idSucursal ? actualizada : s)),
+      );
+      return;
+    }
+
+    setSucursales((prev) =>
+      prev.map((s) => (s.idSucursal === idSucursal ? { ...s, activa: false } : s)),
+    );
   }
 
-  function crearEncargado(nombre: string, email: string, password: string, idSucursal: number) {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!nombre.trim() || !cleanEmail.includes('@')) {
-      throw new Error('Nombre y email válido son obligatorios.');
+  async function crearEncargado(
+    nombre: string,
+    email: string,
+    password: string,
+    idSucursal: number,
+  ) {
+    if (!USE_MOCKS && token) {
+      const creado = await api.createEncargado(token, { nombre, email, password, idSucursal });
+      setEncargados((prev) => [...prev, creado]);
+      return;
     }
-    if (password.length < 8) {
-      throw new Error('La contraseña debe tener al menos 8 caracteres.');
-    }
-    if (encargados.some((e) => e.email.toLowerCase() === cleanEmail)) {
-      throw new Error('El email ya está en uso.');
-    }
-    const suc = sucursales.find((s) => s.idSucursal === idSucursal && s.activa);
-    if (!suc) throw new Error('Debe seleccionar una sucursal activa.');
+
+    const suc = sucursales.find((s) => s.idSucursal === idSucursal);
     const nuevo: Usuario = {
-      idUsuario: prevMaxId(encargados) + 1,
+      idUsuario: Math.max(10, ...encargados.map((e) => e.idUsuario)) + 1,
       idOrganizacion: 1,
       idSucursal,
-      sucursalNombre: suc.nombre,
-      nombre: nombre.trim(),
-      email: cleanEmail,
+      sucursalNombre: suc?.nombre,
+      nombre,
+      email: email.trim().toLowerCase(),
       rol: 'ENCARGADO',
       activo: true,
     };
-    MOCK_USERS[cleanEmail] = { password, usuario: nuevo };
     setEncargados((prev) => [...prev, nuevo]);
   }
 
-  function prevMaxId(list: Usuario[]) {
-    return list.reduce((acc, u) => Math.max(acc, u.idUsuario), 20);
-  }
-
-  function editarEncargado(
+  async function editarEncargado(
     idUsuario: number,
     nombre: string,
     email: string,
     idSucursal: number,
     password?: string,
   ) {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!nombre.trim() || !cleanEmail.includes('@')) {
-      throw new Error('Nombre y email válido son obligatorios.');
+    if (!USE_MOCKS && token) {
+      const actualizado = await api.updateEncargado(token, idUsuario, {
+        nombre,
+        email,
+        idSucursal,
+        ...(password ? { password } : {}),
+      });
+      setEncargados((prev) =>
+        prev.map((e) => (e.idUsuario === idUsuario ? actualizado : e)),
+      );
+      return;
     }
-    if (password && password.length < 8) {
-      throw new Error('La nueva contraseña debe tener al menos 8 caracteres.');
-    }
-    if (encargados.some((e) => e.idUsuario !== idUsuario && e.email.toLowerCase() === cleanEmail)) {
-      throw new Error('El email ya está en uso.');
-    }
-    const suc = sucursales.find((s) => s.idSucursal === idSucursal && s.activa);
-    if (!suc) throw new Error('Debe seleccionar una sucursal activa.');
-    const old = encargados.find((e) => e.idUsuario === idUsuario);
-    const updatedUser: Usuario = {
-      idUsuario,
-      idOrganizacion: 1,
-      idSucursal,
-      sucursalNombre: suc.nombre,
-      nombre: nombre.trim(),
-      email: cleanEmail,
-      rol: 'ENCARGADO',
-      activo: old?.activo ?? true,
-    };
-    const prevCreds = old ? MOCK_USERS[old.email.toLowerCase()] : undefined;
-    if (old && old.email.toLowerCase() !== cleanEmail) {
-      delete MOCK_USERS[old.email.toLowerCase()];
-    }
-    MOCK_USERS[cleanEmail] = {
-      password: password && password.length >= 8 ? password : prevCreds?.password ?? 'password123',
-      usuario: updatedUser,
-    };
-    setEncargados((prev) => prev.map((e) => (e.idUsuario === idUsuario ? updatedUser : e)));
+
+    const suc = sucursales.find((s) => s.idSucursal === idSucursal);
+    setEncargados((prev) =>
+      prev.map((e) =>
+        e.idUsuario === idUsuario
+          ? {
+              ...e,
+              nombre,
+              email: email.trim().toLowerCase(),
+              idSucursal,
+              sucursalNombre: suc?.nombre,
+            }
+          : e,
+      ),
+    );
   }
 
-  function bajaEncargado(idUsuario: number) {
-    setEncargados((prev) => prev.map((e) => (e.idUsuario === idUsuario ? { ...e, activo: false } : e)));
+  async function bajaEncargado(idUsuario: number) {
+    if (!USE_MOCKS && token) {
+      const actualizado = await api.bajaEncargado(token, idUsuario, true);
+      setEncargados((prev) =>
+        prev.map((e) => (e.idUsuario === idUsuario ? actualizado : e)),
+      );
+      return;
+    }
+
+    setEncargados((prev) =>
+      prev.map((e) => (e.idUsuario === idUsuario ? { ...e, activo: false } : e)),
+    );
   }
+
+  const alertas = useMemo<AlertaActiva[]>(() => {
+    if (!USE_MOCKS) {
+      return alertasFromApi;
+    }
+
+    const list: AlertaActiva[] = [];
+    for (const s of stock) {
+      if (s.activo && (s.estadoStock === 'BAJO' || s.estadoStock === 'AGOTADO')) {
+        const suc = sucursales.find((x) => x.idSucursal === s.idSucursal);
+        list.push({
+          id: `stock-${s.idSucursal}-${s.idProducto}`,
+          idSucursal: s.idSucursal,
+          sucursalNombre: suc?.nombre ?? `Sucursal ${s.idSucursal}`,
+          tipo: 'STOCK_BAJO',
+          mensaje: `${s.nombre} tiene ${s.cantidadDisponibleKg} kg disponibles (mínimo ${s.stockMinimoKg} kg).`,
+        });
+      }
+    }
+    return list;
+  }, [alertasFromApi, stock, sucursales]);
 
   return (
     <StoreContext.Provider
@@ -688,6 +1159,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         alertas,
         marcas,
         categorias,
+        loading,
+        error,
+        refreshAll,
         registrarMarca,
         registrarCategoria,
         registrarVenta,
@@ -695,7 +1169,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         obtenerRemanenteBolsa,
         ingresarLote,
         crearProductoEnSucursal,
+        editarProducto,
         actualizarPrecios,
+        crearContacto,
+        eliminarContacto,
         toggleActivoProducto,
         obtenerUltimoPrecioCompraKg,
         registrarGasto,
@@ -704,8 +1181,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         crearAnotacion,
         editarAnotacion,
         eliminarAnotacion,
-        crearContacto,
-        eliminarContacto,
+        obtenerReporteMensual,
+        obtenerReporteConsolidado,
         crearSucursal,
         editarSucursal,
         bajaSucursal,
@@ -721,6 +1198,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 export function useStore() {
   const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error('useStore debe usarse dentro de StoreProvider');
+  if (!ctx) throw new Error('useStore debe utilizarse dentro de StoreProvider');
   return ctx;
 }

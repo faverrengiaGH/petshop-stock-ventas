@@ -5,10 +5,12 @@ import { Button, Card, SegmentedButtons, Snackbar, Text, TextInput } from 'react
 import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
-import { COLORS } from '../../src/theme/theme';
+import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 
 export default function AnotacionesScreen() {
   const { usuario } = useAuth();
+  const { isWideScreen } = useDeviceFontScale();
   const {
     anotaciones,
     contactos,
@@ -48,10 +50,10 @@ export default function AnotacionesScreen() {
     [contactos, idSucursal],
   );
 
-  function handleAddNote() {
+  async function handleAddNote() {
     setError(null);
     try {
-      crearAnotacion(idSucursal, usuario?.nombre ?? 'Encargado', contenido);
+      await crearAnotacion(idSucursal, usuario?.nombre ?? 'Encargado', contenido);
       setContenido('');
       setSnack('Nota guardada.');
     } catch (e) {
@@ -59,10 +61,10 @@ export default function AnotacionesScreen() {
     }
   }
 
-  function handleSaveEdit(id: number) {
+  async function handleSaveEdit(id: number) {
     setError(null);
     try {
-      editarAnotacion(id, editingText);
+      await editarAnotacion(id, editingText);
       setEditingId(null);
       setEditingText('');
       setSnack('Nota actualizada.');
@@ -71,10 +73,10 @@ export default function AnotacionesScreen() {
     }
   }
 
-  function handleAddContact() {
+  async function handleAddContact() {
     setError(null);
     try {
-      crearContacto(idSucursal, cNombre, cTelefono, cDetalle);
+      await crearContacto(idSucursal, cNombre, cTelefono, cDetalle);
       setCNombre('');
       setCTelefono('');
       setCDetalle('');
@@ -85,8 +87,11 @@ export default function AnotacionesScreen() {
   }
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <ScreenBackground variant="light">
+      <ScrollView
+        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        keyboardShouldPersistTaps="handled"
+      >
         <Button
           mode="outlined"
           icon="arrow-left"
@@ -262,9 +267,9 @@ export default function AnotacionesScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface },
+  backBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
   btn: { minHeight: 48 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 8 },
   title: { color: COLORS.text, fontWeight: '600' },
   phoneText: { color: COLORS.primary, fontWeight: '700', fontVariant: ['tabular-nums'] },

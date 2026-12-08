@@ -15,10 +15,7 @@ export default function EncargadoStackLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: COLORS.primary },
-        headerTintColor: COLORS.surface,
-        headerTitleStyle: { fontFamily: 'SourceSans3_700Bold' },
-        headerShadowVisible: false,
+        headerShown: false,
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

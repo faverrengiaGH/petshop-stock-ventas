@@ -4,12 +4,12 @@ import { Button, Card, Chip, Dialog, Portal, Snackbar, Text, TextInput } from 'r
 import { StatusBadge } from '../../src/components/StatusBadge';
 import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../src/theme/theme';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 import type { Usuario } from '../../src/types/api';
 
 export default function EncargadosScreen() {
   const { encargados, sucursales, crearEncargado, editarEncargado, bajaEncargado } = useStore();
-  const { isLargeFont } = useDeviceFontScale();
+  const { isLargeFont, isWideScreen } = useDeviceFontScale();
   const sucursalesActivas = sucursales.filter((s) => s.activa);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -45,14 +45,14 @@ export default function EncargadosScreen() {
     setDialogOpen(true);
   }
 
-  function handleSave() {
+  async function handleSave() {
     setErr(null);
     try {
       if (editing) {
-        editarEncargado(editing.idUsuario, nombre, email, idSucursal, password || undefined);
+        await editarEncargado(editing.idUsuario, nombre, email, idSucursal, password || undefined);
         setSnack('Encargado actualizado.');
       } else {
-        crearEncargado(nombre, email, password, idSucursal);
+        await crearEncargado(nombre, email, password, idSucursal);
         setSnack('Cuenta de encargado creada.');
       }
       setDialogOpen(false);
@@ -63,7 +63,7 @@ export default function EncargadosScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={getPageScrollStyle(isWideScreen, 'admin')}>
         <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
           <Text variant="titleLarge" style={styles.title}>
             Encargados ({encargados.length})
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },
   btn: { minHeight: 48 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
   actionsRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
