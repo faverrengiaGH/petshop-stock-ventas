@@ -2,9 +2,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, Slot, Tabs, router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/context/AuthContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../src/theme/theme';
+import { COLORS, RADIUS } from '../../src/theme/theme';
 
 const ADMIN_NAV = [
   { href: '/(admin)/resumen', match: '/resumen', label: 'Resumen', icon: 'view-dashboard-outline' },
@@ -85,28 +86,26 @@ export default function AdminLayout() {
   }
 
   return (
-    <Tabs
-      screenOptions={{
-        headerStyle: { backgroundColor: COLORS.surface },
-        headerTintColor: COLORS.text,
-        headerShadowVisible: false,
-        headerRight: () => (
-          <Button onPress={handleLogout} textColor={COLORS.errText} compact>
-            Salir
-          </Button>
-        ),
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.mutedText,
-        tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.borderSubtle,
-          height: isLargeFont ? 78 : 68,
-          paddingBottom: 10,
-          paddingTop: 6,
-        },
-        tabBarItemStyle: {
-          minHeight: 52,
-        },
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.mobileSafeArea}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+            tabBarActiveTintColor: COLORS.primary,
+          tabBarInactiveTintColor: COLORS.mutedText,
+          tabBarActiveBackgroundColor: COLORS.accent,
+          tabBarStyle: {
+            backgroundColor: COLORS.surface,
+            borderTopColor: COLORS.borderSubtle,
+            height: isLargeFont ? 78 : 68,
+            paddingBottom: 6,
+            paddingTop: 6,
+            paddingHorizontal: 6,
+          },
+          tabBarItemStyle: {
+            minHeight: 48,
+            borderRadius: RADIUS.control,
+            marginHorizontal: 3,
+          },
         tabBarLabelStyle: {
           fontSize: 11.5,
           fontWeight: '700',
@@ -153,7 +152,8 @@ export default function AdminLayout() {
           ),
         }}
       />
-    </Tabs>
+      </Tabs>
+    </SafeAreaView>
   );
 }
 
@@ -216,6 +216,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   webMain: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  mobileSafeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
   },

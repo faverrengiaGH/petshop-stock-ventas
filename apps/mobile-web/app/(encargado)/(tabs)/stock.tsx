@@ -1,26 +1,40 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Searchbar, Snackbar, Text } from 'react-native-paper';
+import { BolsasFifoDialog } from '../../../src/components/BolsasFifoDialog';
+import { FadedScrollView } from '../../../src/components/FadedScrollView';
 import { NuevoProductoDialog } from '../../../src/components/NuevoProductoDialog';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
 import { StatusBadge } from '../../../src/components/StatusBadge';
+import { ProductTitle } from '../../../src/components/WeightBadge';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useStore } from '../../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../../src/theme/theme';
+import { COLORS, getPageScrollStyle, LAYOUT, NEUMORPHIC, RADIUS, SPACING } from '../../../src/theme/theme';
+import type { StockSucursalItem } from '../../../src/types/api';
 
 type Filtro = 'TODOS' | 'BAJO' | 'INACTIVOS';
 
 export default function StockScreen() {
   const { usuario } = useAuth();
-  const { stock } = useStore();
-  const { isLargeFont } = useDeviceFontScale();
+  const { stock, lotes } = useStore();
+  const { isLargeFont, isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
+
+  const valorizacionTotal = useMemo(
+    () =>
+      lotes
+        .filter((l) => l.idSucursal === idSucursal && l.cantidadRestanteKg > 0)
+        .reduce((acc, l) => acc + l.cantidadRestanteKg * l.precioCompraKg, 0),
+    [lotes, idSucursal],
+  );
 
   const [query, setQuery] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
   const [dialogVisible, setDialogVisible] = useState(false);
+  const [bolsasProd, setBolsasProd] = useState<StockSucursalItem | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
 
   const items = useMemo(() => {
@@ -38,55 +52,72 @@ export default function StockScreen() {
   }, [stock, idSucursal, filtro, query]);
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Searchbar
-          placeholder="Buscar..."
-          value={query}
-          onChangeText={setQuery}
-          style={styles.searchbar}
-        />
-
-        <View style={[styles.actionsRow, isLargeFont && styles.stackCol]}>
-          <Button
-            mode="contained"
-            icon="plus-box-outline"
-            buttonColor={COLORS.accent}
-            textColor={COLORS.text}
-            onPress={() => router.push('/(encargado)/ingresar-lote')}
-            contentStyle={styles.btn}
-            style={styles.flex1}
-          >
-            Cargar lote
-          </Button>
-          <Button
-            mode="outlined"
-            icon="plus"
-            textColor={COLORS.text}
-            onPress={() => setDialogVisible(true)}
-            contentStyle={styles.btn}
-            style={[styles.flex1, styles.outlinedLightBtn]}
-          >
-            Nuevo
-          </Button>
-        </View>
+    <ScreenBackground variant="light">
+      <KeyboardAvoidingView
+        style={styles.flex1}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <FadedScrollView
+        variant="light"
+        style={styles.flex1}
+        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ver valorización FIFO"
+          onPress={() => router.push('/(encargado)/valorizacion')}
+          style={({ pressed }) => [
+            styles.valorizacionCard,
+            pressed && NEUMORPHIC.tilePressed,
+          ]}
+        >
+          <View style={styles.valorizacionLeft}>
+            <MaterialCommunityIcons
+              name="calculator-variant-outline"
+              size={22}
+              color={COLORS.primary}
+            />
+            <View style={styles.flex1}>
+              <Text variant="titleSmall" style={styles.title}>
+                Valorización FIFO · ${Math.round(valorizacionTotal).toLocaleString('es-AR')}
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Costo total del stock por lote
+              </Text>
+            </View>
+          </View>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={22}
+            color={COLORS.mutedText}
+          />
+        </Pressable>
 
         <View style={styles.chipsRow}>
-          <Chip selected={filtro === 'TODOS'} onPress={() => setFiltro('TODOS')} style={styles.chip}>
+          <Chip
+            selected={filtro === 'TODOS'}
+            selectedColor={COLORS.primary}
+            onPress={() => setFiltro('TODOS')}
+            style={[styles.chip, filtro === 'TODOS' && styles.chipSelected]}
+          >
             Activos
           </Chip>
-          <Chip selected={filtro === 'BAJO'} onPress={() => setFiltro('BAJO')} style={styles.chip}>
+          <Chip
+            selected={filtro === 'BAJO'}
+            selectedColor={COLORS.primary}
+            onPress={() => setFiltro('BAJO')}
+            style={[styles.chip, filtro === 'BAJO' && styles.chipSelected]}
+          >
             Stock bajo
           </Chip>
-          <Chip selected={filtro === 'INACTIVOS'} onPress={() => setFiltro('INACTIVOS')} style={styles.chip}>
-            Inactivos
-          </Chip>
           <Chip
-            icon="calculator-variant-outline"
-            onPress={() => router.push('/(encargado)/valorizacion')}
-            style={styles.chip}
+            selected={filtro === 'INACTIVOS'}
+            selectedColor={COLORS.primary}
+            onPress={() => setFiltro('INACTIVOS')}
+            style={[styles.chip, filtro === 'INACTIVOS' && styles.chipSelected]}
           >
-            Valorización
+            Inactivos
           </Chip>
         </View>
 
@@ -103,10 +134,8 @@ export default function StockScreen() {
             <Card key={prod.idProducto} mode="outlined" style={styles.card}>
               <Card.Content style={styles.content}>
                 <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
-                  <View style={styles.flex1}>
-                    <Text variant="titleMedium" style={styles.title}>
-                      {prod.nombre} · {prod.pesoBolsaKg} kg
-                    </Text>
+                  <View style={[styles.flex1, styles.prodInfoCol]}>
+                    <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
                     {prod.promocionPorcentaje ? (
                       <Text variant="labelMedium" style={styles.promoBadge}>
                         En promoción (-{prod.promocionPorcentaje}%)
@@ -124,22 +153,76 @@ export default function StockScreen() {
                         ? `Kg $${prod.precioVentaKg.toLocaleString('es-AR')}`
                         : 'Solo bolsa cerrada'}
                     </Text>
+                    <View style={styles.badgeWrap}>
+                      <StatusBadge estado={prod.estadoStock} />
+                    </View>
                   </View>
-                  <StatusBadge estado={prod.estadoStock} />
+                  <View style={[styles.cardActionsCol, isLargeFont && styles.cardActionsRow]}>
+                    <Button
+                      mode="outlined"
+                      icon="package-variant-closed"
+                      onPress={() => setBolsasProd(prod)}
+                      contentStyle={styles.cardActionContent}
+                      style={styles.cardActionBtn}
+                    >
+                      Ver bolsas
+                    </Button>
+                    <Button
+                      mode="outlined"
+                      icon="pencil-outline"
+                      onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
+                      contentStyle={styles.cardActionContent}
+                      style={styles.cardActionBtn}
+                    >
+                      Editar
+                    </Button>
+                  </View>
                 </View>
-                <Button
-                  mode="outlined"
-                  icon="pencil-outline"
-                  onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
-                  contentStyle={styles.btn}
-                >
-                  Editar
-                </Button>
               </Card.Content>
             </Card>
           ))
         )}
-      </ScrollView>
+      </FadedScrollView>
+
+      <View style={[styles.bottomSearchDock, isWideScreen && styles.bottomSearchDockWide]}>
+        <View style={[styles.actionsRow, isLargeFont && styles.stackCol]}>
+          <Button
+            mode="contained"
+            icon="plus-box-outline"
+            buttonColor={COLORS.accent}
+            textColor={COLORS.text}
+            onPress={() => router.push('/(encargado)/ingresar-lote')}
+            contentStyle={styles.btn}
+            style={[styles.flex1, styles.dockBtn, styles.primaryDockBtn]}
+          >
+            Cargar lote
+          </Button>
+          <Button
+            mode="outlined"
+            icon="plus"
+            textColor={COLORS.text}
+            onPress={() => setDialogVisible(true)}
+            contentStyle={styles.btn}
+            style={[styles.flex1, styles.outlinedLightBtn, styles.dockBtn]}
+          >
+            Nuevo producto
+          </Button>
+        </View>
+        <Searchbar
+          placeholder="Buscar producto o marca..."
+          value={query}
+          onChangeText={setQuery}
+          style={styles.searchbar}
+        />
+      </View>
+      </KeyboardAvoidingView>
+
+      <BolsasFifoDialog
+        visible={bolsasProd != null}
+        producto={bolsasProd}
+        lotes={lotes}
+        onDismiss={() => setBolsasProd(null)}
+      />
 
       <NuevoProductoDialog
         visible={dialogVisible}
@@ -159,17 +242,58 @@ export default function StockScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
-  searchbar: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderSubtle },
-  actionsRow: { flexDirection: 'row', gap: 8 },
+  searchbar: {
+    backgroundColor: COLORS.surface,
+    ...NEUMORPHIC.card,
+  },
+  bottomSearchDock: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+    gap: SPACING.sm,
+    width: '100%',
+    maxWidth: LAYOUT.encargadoMaxWidth,
+    alignSelf: 'center',
+  },
+  bottomSearchDockWide: {
+    paddingHorizontal: SPACING.xl,
+  },
+  valorizacionCard: {
+    backgroundColor: COLORS.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    minHeight: 56,
+    ...NEUMORPHIC.card,
+  },
+  valorizacionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    flex: 1,
+  },
+  actionsRow: { flexDirection: 'row', gap: SPACING.sm },
   stackCol: { flexDirection: 'column', alignItems: 'stretch' },
   flex1: { flex: 1 },
-  outlinedLightBtn: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
-  btn: { minHeight: 48 },
+  dockBtn: { borderRadius: RADIUS.control },
+  primaryDockBtn: { borderWidth: 1, borderColor: COLORS.secondary },
+  outlinedLightBtn: { backgroundColor: COLORS.surface, borderColor: '#8FAEA9' },
+  btn: { minHeight: 42 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
-  content: { gap: 10 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  chip: { backgroundColor: COLORS.surface, borderColor: '#98B6B1', borderWidth: 1 },
+  chipSelected: { backgroundColor: COLORS.accent, borderColor: COLORS.primary },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.card },
+  content: { gap: SPACING.sm },
+  prodInfoCol: { gap: 4 },
+  prodTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badgeWrap: { alignSelf: 'flex-start', marginTop: 4 },
+  cardActionsCol: { gap: SPACING.xs, alignItems: 'stretch' },
+  cardActionsRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  cardActionBtn: { borderRadius: RADIUS.control, borderColor: COLORS.primary },
+  cardActionContent: { minHeight: 40, paddingHorizontal: 6 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   title: { color: COLORS.text, fontWeight: '700' },
   promoBadge: {
     color: COLORS.primary,

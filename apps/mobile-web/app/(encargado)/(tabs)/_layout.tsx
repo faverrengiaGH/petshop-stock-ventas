@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
-import { COLORS } from '../../../src/theme/theme';
+import { COLORS, RADIUS } from '../../../src/theme/theme';
 
 export default function EncargadoTabsLayout() {
   const { isLargeFont } = useDeviceFontScale();
@@ -9,21 +9,22 @@ export default function EncargadoTabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: COLORS.primary },
-        headerTintColor: COLORS.surface,
-        headerTitleStyle: { fontFamily: 'SourceSans3_700Bold' },
-        headerShadowVisible: false,
+        headerShown: false,
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.mutedText,
+        tabBarActiveBackgroundColor: COLORS.accent,
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopColor: COLORS.borderSubtle,
           height: isLargeFont ? 78 : 68,
-          paddingBottom: 10,
+          paddingBottom: 6,
           paddingTop: 6,
+          paddingHorizontal: 6,
         },
         tabBarItemStyle: {
-          minHeight: 52,
+          minHeight: 48,
+          borderRadius: RADIUS.control,
+          marginHorizontal: 3,
         },
         tabBarLabelStyle: {
           fontSize: 12,

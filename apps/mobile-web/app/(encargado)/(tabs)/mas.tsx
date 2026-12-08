@@ -3,10 +3,12 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { Button, Card, Divider, List, Text } from 'react-native-paper';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
 import { useAuth } from '../../../src/context/AuthContext';
-import { COLORS } from '../../../src/theme/theme';
+import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
+import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../../src/theme/theme';
 
 export default function MasScreen() {
   const { usuario, logout } = useAuth();
+  const { isWideScreen } = useDeviceFontScale();
 
   function handleLogout() {
     logout();
@@ -14,8 +16,8 @@ export default function MasScreen() {
   }
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <ScreenBackground variant="light">
+      <ScrollView contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}>
       <Card mode="outlined" style={styles.card}>
         <List.Item
           title="Ventas"
@@ -81,7 +83,7 @@ export default function MasScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 14, paddingBottom: 28 },
-  card: { backgroundColor: COLORS.surface, borderColor: COLORS.borderSubtle },
+  card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   listItem: { minHeight: 60, justifyContent: 'center' },
   content: { gap: 8 },
   title: { color: COLORS.text, fontWeight: '700' },
