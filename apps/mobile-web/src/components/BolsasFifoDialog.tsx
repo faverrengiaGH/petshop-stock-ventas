@@ -137,6 +137,9 @@ const styles = StyleSheet.create({
     ...NEUMORPHIC.card,
     borderRadius: RADIUS.tile,
     paddingBottom: SPACING.md,
+    width: '92%',
+    maxWidth: 540,
+    alignSelf: 'center',
   },
   headerRow: {
     flexDirection: 'row',

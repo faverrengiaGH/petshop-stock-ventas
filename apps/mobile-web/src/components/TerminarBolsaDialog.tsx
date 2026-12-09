@@ -129,7 +129,7 @@ export function TerminarBolsaDialog({
 }
 
 const styles = StyleSheet.create({
-  dialog: { backgroundColor: COLORS.surface, borderRadius: 8 },
+  dialog: { backgroundColor: COLORS.surface, borderRadius: 12, width: '92%', maxWidth: 520, alignSelf: 'center' },
   title: { color: COLORS.errText, fontWeight: '700' },
   content: { gap: 10 },
   product: { color: COLORS.text, fontWeight: '700' },

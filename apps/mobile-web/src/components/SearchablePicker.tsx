@@ -129,7 +129,7 @@ export function SearchablePicker({
 
 const styles = StyleSheet.create({
   input: { backgroundColor: COLORS.surface },
-  dialog: { backgroundColor: COLORS.surface, maxHeight: '80%' },
+  dialog: { backgroundColor: COLORS.surface, maxHeight: '80%', width: '92%', maxWidth: 520, alignSelf: 'center', borderRadius: 12 },
   title: { color: COLORS.text, fontWeight: '700' },
   dialogContent: { gap: 10 },
   search: { backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.borderSubtle },

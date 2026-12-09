@@ -152,5 +152,5 @@ const styles = StyleSheet.create({
   errText: { color: COLORS.errText, fontWeight: '600' },
   tabular: { fontVariant: ['tabular-nums'] },
   rowActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 6 },
-  dialog: { backgroundColor: COLORS.surface },
+  dialog: { backgroundColor: COLORS.surface, width: '92%', maxWidth: 520, alignSelf: 'center', borderRadius: 12 },
 });
