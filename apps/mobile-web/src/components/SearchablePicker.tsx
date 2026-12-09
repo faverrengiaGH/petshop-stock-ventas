@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Dialog, List, Portal, Searchbar, Text, TextInput } from 'react-native-paper';
@@ -59,16 +60,26 @@ export function SearchablePicker({
 
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button">
-        <View pointerEvents="none">
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <View pointerEvents="none" style={styles.inputWrap}>
           <TextInput
             label={label}
             value={selectedOption?.label ?? (value || '')}
             placeholder={placeholder}
             mode="outlined"
             editable={false}
-            right={<TextInput.Icon icon="chevron-down" />}
             style={styles.input}
+            contentStyle={styles.inputContent}
+          />
+          <MaterialCommunityIcons
+            name="chevron-down"
+            size={22}
+            color={COLORS.mutedText}
+            style={styles.chevronIcon}
           />
         </View>
       </Pressable>
@@ -128,7 +139,10 @@ export function SearchablePicker({
 }
 
 const styles = StyleSheet.create({
+  inputWrap: { position: 'relative', justifyContent: 'center' },
   input: { backgroundColor: COLORS.surface },
+  inputContent: { paddingRight: 36 },
+  chevronIcon: { position: 'absolute', right: 12, top: '50%', marginTop: -8 },
   dialog: { backgroundColor: COLORS.surface, maxHeight: '80%', width: '92%', maxWidth: 520, alignSelf: 'center', borderRadius: 12 },
   title: { color: COLORS.text, fontWeight: '700' },
   dialogContent: { gap: 10 },
