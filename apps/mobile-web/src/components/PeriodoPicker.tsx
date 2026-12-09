@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontWeight: '700',
   },
-  dialog: { backgroundColor: COLORS.surface },
+  dialog: { backgroundColor: COLORS.surface, width: '92%', maxWidth: 480, alignSelf: 'center', borderRadius: 12 },
   dialogContent: { gap: 12 },
   title: { color: COLORS.text, fontWeight: '700' },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
