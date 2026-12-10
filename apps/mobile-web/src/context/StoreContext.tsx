@@ -373,12 +373,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const activas = sucRes.filter((s) => s.activa);
         const branchBundles = await Promise.all(
           activas.map(async (s) => {
-            const [stockRes, valRes, ventasRes, ajustesRes, gastosRes] = await Promise.all([
+            const [stockRes, valRes, ventasRes, ajustesRes, gastosRes, anotRes] = await Promise.all([
               api.listStock(token, s.idSucursal),
               api.getValorizacion(token, s.idSucursal),
               api.listVentas(token, s.idSucursal),
               api.listAjustes(token, s.idSucursal),
               api.listGastos(token, s.idSucursal),
+              api.listAnotaciones(token, s.idSucursal),
             ]);
             const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
               prod.lotes.map((l) => ({
@@ -387,7 +388,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 idProducto: prod.idProducto,
               })),
             );
-            return { stockRes, flatLotes, ventasRes, ajustesRes, gastosRes };
+            return { stockRes, flatLotes, ventasRes, ajustesRes, gastosRes, anotRes };
           }),
         );
 
@@ -405,6 +406,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
         );
         setGastos(branchBundles.flatMap((b) => b.gastosRes));
+        setAnotaciones(
+          branchBundles
+            .flatMap((b) => b.anotRes)
+            .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion)),
+        );
         syncCatalogMetadata([...prodRes, ...allStock]);
       }
     } catch (err) {

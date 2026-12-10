@@ -100,7 +100,8 @@ async function evaluarRentabilidadPeriodo(
   const claveUnica = `rentabilidad:${idSucursal}:${periodo}`;
 
   if (resumen._raw.rentabilidadNeta.lt(0)) {
-    const mensaje = `Rentabilidad neta negativa en ${periodo}: $${resumen.rentabilidadNeta.toFixed(2)}`;
+    const montoFmt = Math.round(resumen.rentabilidadNeta).toLocaleString('es-AR');
+    const mensaje = `Rentabilidad neta negativa en ${periodo}: $${montoFmt}`;
     await prisma.alerta.upsert({
       where: { claveUnica },
       create: {

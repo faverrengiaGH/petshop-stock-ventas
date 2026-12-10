@@ -5,7 +5,7 @@ import { Button, Text } from 'react-native-paper';
 import { BrandLogo } from '../../../src/components/BrandLogo';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
-import { COLORS, NEUMORPHIC, RADIUS, SPACING } from '../../../src/theme/theme';
+import { COLORS, RADIUS, SPACING } from '../../../src/theme/theme';
 
 const ENCARGADO_NAV = [
   { href: '/(encargado)/(tabs)/inicio', match: '/inicio', label: 'Inicio', icon: 'home-outline' },
@@ -32,57 +32,61 @@ export default function EncargadoTabsLayout() {
   if (Platform.OS === 'web' && isWideScreen) {
     return (
       <View style={styles.webRoot}>
-        <View style={[styles.sidebar, isLargeFont && styles.sidebarWide]}>
-          <View style={styles.brandHeader}>
+        <View style={styles.topHeader}>
+          <View style={styles.topHeaderLeft}>
             <BrandLogo variant="compact" />
             {usuario ? (
-              <Text variant="bodySmall" style={styles.brandSub}>
+              <Text variant="bodyMedium" style={styles.topHeaderSub}>
                 {usuario.nombre}
                 {usuario.sucursalNombre ? ` · ${usuario.sucursalNombre}` : ''}
               </Text>
             ) : null}
           </View>
-
-          <View style={styles.navList}>
-            {ENCARGADO_NAV.map((item) => {
-              const active = pathname.includes(item.match);
-              return (
-                <Pressable
-                  key={item.href}
-                  onPress={() => router.replace(item.href)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.navItem,
-                    active && styles.navItemActive,
-                    pressed && styles.navItemPressed,
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name={item.icon}
-                    size={20}
-                    color={active ? COLORS.primary : COLORS.text}
-                  />
-                  <Text style={[styles.navLabel, active && styles.navLabelActive]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
           <Button
             mode="outlined"
+            icon="logout"
             onPress={handleLogout}
-            textColor={COLORS.errText}
-            style={styles.logoutBtn}
+            textColor="#FFFFFF"
+            style={styles.topLogoutBtn}
             contentStyle={styles.logoutContent}
           >
             Cerrar sesión
           </Button>
         </View>
 
-        <View style={styles.webMain}>
-          <Slot />
+        <View style={styles.webBody}>
+          <View style={[styles.sidebar, isLargeFont && styles.sidebarWide]}>
+            <View style={styles.navList}>
+              {ENCARGADO_NAV.map((item) => {
+                const active = pathname.includes(item.match);
+                return (
+                  <Pressable
+                    key={item.href}
+                    onPress={() => router.replace(item.href)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.navItem,
+                      active && styles.navItemActive,
+                      pressed && styles.navItemPressed,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={item.icon}
+                      size={20}
+                      color={active ? COLORS.primary : COLORS.text}
+                    />
+                    <Text style={[styles.navLabel, active && styles.navLabelActive]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.webMain}>
+            <Slot />
+          </View>
         </View>
       </View>
     );
@@ -162,17 +166,46 @@ export default function EncargadoTabsLayout() {
 const styles = StyleSheet.create({
   webRoot: {
     flex: 1,
-    flexDirection: 'row',
+    flexDirection: 'column',
     backgroundColor: COLORS.background,
   },
+  topHeader: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: '#134A45',
+  },
+  topHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.lg,
+    flexWrap: 'wrap',
+  },
+  topHeaderSub: {
+    color: '#E5F3F1',
+    fontWeight: '600',
+  },
+  topLogoutBtn: {
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    borderRadius: RADIUS.control,
+  },
+  webBody: {
+    flex: 1,
+    flexDirection: 'row',
+  },
   sidebar: {
-    width: 244,
+    width: 230,
     backgroundColor: COLORS.surface,
     borderRightWidth: 1,
     borderRightColor: COLORS.borderSubtle,
     padding: SPACING.lg,
-    justifyContent: 'space-between',
-    gap: SPACING.lg,
+    gap: SPACING.md,
     ...(Platform.OS === 'web'
       ? {
           boxShadow: '2px 0 12px rgba(16, 48, 45, 0.06)',
@@ -180,17 +213,7 @@ const styles = StyleSheet.create({
       : null),
   },
   sidebarWide: {
-    width: 272,
-  },
-  brandHeader: {
-    ...NEUMORPHIC.card,
-    backgroundColor: COLORS.primary,
-    padding: SPACING.md,
-    gap: SPACING.sm,
-    borderColor: COLORS.primary,
-  },
-  brandSub: {
-    color: COLORS.accent,
+    width: 260,
   },
   navList: {
     flex: 1,

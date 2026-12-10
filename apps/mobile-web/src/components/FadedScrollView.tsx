@@ -11,6 +11,7 @@ import {
 interface FadedScrollViewProps extends ScrollViewProps {
   variant?: 'dark' | 'light';
   fadeHeight?: number;
+  hideFade?: boolean;
 }
 
 /**
@@ -20,6 +21,7 @@ interface FadedScrollViewProps extends ScrollViewProps {
 export function FadedScrollView({
   variant = 'dark',
   fadeHeight = 28,
+  hideFade = false,
   style,
   children,
   ...rest
@@ -39,7 +41,7 @@ export function FadedScrollView({
         showsVerticalScrollIndicator={false}
         style={[
           styles.scroll,
-          isWeb
+          isWeb && !hideFade
             ? ({
                 maskImage: `linear-gradient(to bottom, black 0%, black calc(100% - ${fadeHeight}px), transparent 100%)`,
                 WebkitMaskImage: `linear-gradient(to bottom, black 0%, black calc(100% - ${fadeHeight}px), transparent 100%)`,
@@ -51,7 +53,7 @@ export function FadedScrollView({
         {children}
       </ScrollView>
 
-      {!isWeb ? (
+      {!isWeb && !hideFade ? (
         <LinearGradient
           pointerEvents="none"
           colors={fadeColors}
