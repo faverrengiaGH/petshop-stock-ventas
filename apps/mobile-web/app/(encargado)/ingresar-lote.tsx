@@ -47,6 +47,7 @@ export default function IngresarLoteScreen() {
   const [unidad, setUnidad] = useState<'BOLSA' | 'KG'>('BOLSA');
   const [cantidad, setCantidad] = useState('');
   const [costoUnit, setCostoUnit] = useState('');
+  const [fechaVencimiento, setFechaVencimiento] = useState('');
   const [esInicial, setEsInicial] = useState(false);
 
   // Sección separada opcional: recalcular y actualizar precio de venta a partir del nuevo costo
@@ -104,6 +105,11 @@ export default function IngresarLoteScreen() {
       setError('Seleccioná un producto.');
       return;
     }
+    const vtoClean = fechaVencimiento.trim();
+    if (vtoClean && !/^\d{4}-\d{2}-\d{2}$/.test(vtoClean)) {
+      setError('La fecha de vencimiento debe tener formato AAAA-MM-DD.');
+      return;
+    }
     try {
       await ingresarLote({
         idSucursal,
@@ -112,6 +118,7 @@ export default function IngresarLoteScreen() {
         cantidad: cantNum,
         precioCompraUnitario: costoNum,
         esStockInicial: esInicial,
+        ...(vtoClean ? { fechaVencimiento: vtoClean } : {}),
       });
 
       if (actualizarPrecio) {
@@ -138,6 +145,7 @@ export default function IngresarLoteScreen() {
       );
       setCantidad('');
       setCostoUnit('');
+      setFechaVencimiento('');
       setActualizarPrecio(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el lote.');
@@ -220,6 +228,15 @@ export default function IngresarLoteScreen() {
               value={costoUnit}
               onChangeText={handleCostoChange}
               keyboardType="decimal-pad"
+              mode="outlined"
+              style={styles.input}
+            />
+
+            <TextInput
+              label="Fecha de vencimiento (opcional, AAAA-MM-DD)"
+              value={fechaVencimiento}
+              onChangeText={setFechaVencimiento}
+              placeholder="Ej: 2027-06-15"
               mode="outlined"
               style={styles.input}
             />

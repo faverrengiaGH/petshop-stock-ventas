@@ -57,6 +57,11 @@ const createLoteSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato AAAA-MM-DD.')
     .optional(),
+  fechaVencimiento: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha de vencimiento inválido (usar AAAA-MM-DD).')
+    .nullable()
+    .optional(),
 });
 
 function computeEstadoStock(
@@ -326,6 +331,40 @@ stockRouter.patch('/:idSucursal/stock/:idProducto/precios', requireAuth, async (
     },
   });
 
+  const prevBolsa = actual?.precioVentaBolsa ?? null;
+  const prevKg = actual?.precioVentaKg ?? null;
+  const bolsaChanged =
+    (prevBolsa == null ? null : Number(prevBolsa)) !==
+    (finalBolsa == null ? null : Number(finalBolsa));
+  const kgChanged =
+    (prevKg == null ? null : Number(prevKg)) !== (finalKg == null ? null : Number(finalKg));
+
+  if (bolsaChanged || kgChanged) {
+    const varBolsa =
+      prevBolsa != null && prevBolsa.gt(0) && finalBolsa != null
+        ? finalBolsa.minus(prevBolsa).div(prevBolsa).mul(100).toDecimalPlaces(2)
+        : null;
+    const varKg =
+      prevKg != null && prevKg.gt(0) && finalKg != null
+        ? finalKg.minus(prevKg).div(prevKg).mul(100).toDecimalPlaces(2)
+        : null;
+
+    await prisma.historialPrecio.create({
+      data: {
+        idOrganizacion: auth.idOrganizacion,
+        idSucursal,
+        idProducto,
+        idUsuario: auth.idUsuario,
+        precioBolsaAnterior: prevBolsa,
+        precioBolsaNuevo: finalBolsa,
+        precioKgAnterior: prevKg,
+        precioKgNuevo: finalKg,
+        variacionBolsaPct: varBolsa,
+        variacionKgPct: varKg,
+      },
+    });
+  }
+
   const serialized = serializeStockItem(actualizado);
   await publishDomainEvent({
     topic: KAFKA_TOPICS.PRECIO_ACTUALIZADO,
@@ -469,6 +508,9 @@ stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
 
   const fechaIso = body.fechaIngreso ?? getArgentinaDateIso();
   const fechaIngreso = new Date(`${fechaIso}T00:00:00.000Z`);
+  const fechaVencimiento = body.fechaVencimiento
+    ? new Date(`${body.fechaVencimiento}T00:00:00.000Z`)
+    : null;
 
   const resultado = await prisma.$transaction(async (tx) => {
     const lote = await tx.lote.create({
@@ -481,6 +523,7 @@ stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
         precioCompraKg,
         esStockInicial: body.esStockInicial,
         fechaIngreso,
+        fechaVencimiento,
       },
     });
 
@@ -516,6 +559,9 @@ stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
       precioCompraKg: Number(resultado.lote.precioCompraKg),
       esStockInicial: resultado.lote.esStockInicial,
       fechaIngreso: resultado.lote.fechaIngreso.toISOString().slice(0, 10),
+      fechaVencimiento: resultado.lote.fechaVencimiento
+        ? resultado.lote.fechaVencimiento.toISOString().slice(0, 10)
+        : null,
     },
     stock: serializeStockItem(resultado.stock),
   };
@@ -573,6 +619,7 @@ stockRouter.get('/:idSucursal/valorizacion', requireAuth, async (req, res) => {
         precioCompraKg: number;
         esStockInicial: boolean;
         fechaIngreso: string;
+        fechaVencimiento: string | null;
       }[];
     }
   >();
@@ -602,6 +649,7 @@ stockRouter.get('/:idSucursal/valorizacion', requireAuth, async (req, res) => {
       precioCompraKg: Number(l.precioCompraKg),
       esStockInicial: l.esStockInicial,
       fechaIngreso: l.fechaIngreso.toISOString().slice(0, 10),
+      fechaVencimiento: l.fechaVencimiento ? l.fechaVencimiento.toISOString().slice(0, 10) : null,
     });
   }
 
@@ -618,4 +666,44 @@ stockRouter.get('/:idSucursal/valorizacion', requireAuth, async (req, res) => {
   }));
 
   res.status(200).json(valorizacion);
+});
+
+// Historial de cambios de precios y aumentos por sucursal
+stockRouter.get('/:idSucursal/historial-precios', requireAuth, async (req, res) => {
+  const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
+
+  const rows = await prisma.historialPrecio.findMany({
+    where: {
+      idOrganizacion: auth.idOrganizacion,
+      idSucursal,
+    },
+    include: {
+      sucursal: { select: { nombre: true } },
+      producto: { select: { nombre: true, pesoBolsaKg: true } },
+      usuario: { select: { nombre: true } },
+    },
+    orderBy: [{ fechaHora: 'desc' }, { idHistorial: 'desc' }],
+    take: 150,
+  });
+
+  res.status(200).json(
+    rows.map((r) => ({
+      idHistorial: r.idHistorial,
+      idSucursal: r.idSucursal,
+      sucursalNombre: r.sucursal.nombre,
+      idProducto: r.idProducto,
+      productoNombre: r.producto.nombre,
+      pesoBolsaKg: Number(r.producto.pesoBolsaKg),
+      usuarioNombre: r.usuario.nombre,
+      precioBolsaAnterior: r.precioBolsaAnterior != null ? Number(r.precioBolsaAnterior) : null,
+      precioBolsaNuevo: r.precioBolsaNuevo != null ? Number(r.precioBolsaNuevo) : null,
+      precioKgAnterior: r.precioKgAnterior != null ? Number(r.precioKgAnterior) : null,
+      precioKgNuevo: r.precioKgNuevo != null ? Number(r.precioKgNuevo) : null,
+      variacionBolsaPct: r.variacionBolsaPct != null ? Number(r.variacionBolsaPct) : null,
+      variacionKgPct: r.variacionKgPct != null ? Number(r.variacionKgPct) : null,
+      fechaHora: r.fechaHora.toISOString(),
+    })),
+  );
 });

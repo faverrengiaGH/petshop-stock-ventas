@@ -50,7 +50,7 @@ function ActionGridTile({ label, icon, onPress, highlighted = false }: GridTileP
 
 export default function InicioScreen() {
   const { usuario } = useAuth();
-  const { anotaciones, stock } = useStore();
+  const { anotaciones, stock, lotes } = useStore();
   const { isWideScreen, isLargeFont } = useDeviceFontScale();
   const insets = useSafeAreaInsets();
   const idSucursal = usuario?.idSucursal ?? 1;
@@ -67,6 +67,39 @@ export default function InicioScreen() {
         .sort((a, b) => a.cantidadDisponibleKg - b.cantidadDisponibleKg),
     [stock, idSucursal],
   );
+
+  const avisosVencimiento = useMemo(() => {
+    const prodMap = new Map(
+      stock
+        .filter((s) => s.idSucursal === idSucursal && s.activo)
+        .map((s) => [s.idProducto, s]),
+    );
+    return lotes
+      .filter(
+        (l) =>
+          l.idSucursal === idSucursal &&
+          l.cantidadRestanteKg > 0 &&
+          Boolean(l.fechaVencimiento) &&
+          prodMap.has(l.idProducto),
+      )
+      .map((l) => {
+        const diffDays = Math.ceil(
+          (new Date(`${l.fechaVencimiento}T00:00:00`).getTime() - Date.now()) / 86400000,
+        );
+        const prod = prodMap.get(l.idProducto)!;
+        return {
+          idLote: l.idLote,
+          idProducto: l.idProducto,
+          nombre: prod.nombre,
+          pesoBolsaKg: prod.pesoBolsaKg,
+          cantidadRestanteKg: l.cantidadRestanteKg,
+          fechaVencimiento: l.fechaVencimiento!,
+          diffDays,
+        };
+      })
+      .filter((x) => x.diffDays <= 30)
+      .sort((a, b) => a.diffDays - b.diffDays);
+  }, [lotes, stock, idSucursal]);
 
   const notas = useMemo(
     () =>
@@ -98,7 +131,8 @@ export default function InicioScreen() {
           <View style={styles.notesHeader}>
             <Text variant="titleMedium" style={styles.title}>
               Anotaciones ({notas.length}
-              {avisosBajoStock.length > 0 ? ` · ${avisosBajoStock.length} stock bajo` : ''})
+              {avisosBajoStock.length > 0 ? ` · ${avisosBajoStock.length} stock bajo` : ''}
+              {avisosVencimiento.length > 0 ? ` · ${avisosVencimiento.length} por vencer` : ''})
             </Text>
             <Button compact onPress={() => router.push('/(encargado)/anotaciones')}>
               Editar
@@ -110,7 +144,7 @@ export default function InicioScreen() {
             contentContainerStyle={styles.notesContent}
             nestedScrollEnabled
           >
-            {notas.length === 0 && avisosBajoStock.length === 0 ? (
+            {notas.length === 0 && avisosBajoStock.length === 0 && avisosVencimiento.length === 0 ? (
               <Text variant="bodyMedium" style={styles.muted}>
                 Sin anotaciones pendientes en esta sucursal.
               </Text>
@@ -124,11 +158,59 @@ export default function InicioScreen() {
                     <Text variant="bodySmall" style={styles.muted}>
                       {new Date(n.fechaCreacion).toLocaleDateString('es-AR')} · {n.autorNombre}
                     </Text>
-                    {idx < notas.length - 1 || avisosBajoStock.length > 0 ? (
+                    {idx < notas.length - 1 ||
+                    avisosBajoStock.length > 0 ||
+                    avisosVencimiento.length > 0 ? (
                       <Divider style={styles.divider} />
                     ) : null}
                   </View>
                 ))}
+
+                {avisosVencimiento.length > 0 ? (
+                  <View style={styles.lowStockSection}>
+                    {avisosVencimiento.map((v) => {
+                      const vencido = v.diffDays < 0;
+                      return (
+                        <View
+                          key={`exp-${v.idLote}`}
+                          style={[styles.lowStockRow, vencido && styles.lowStockRowErr]}
+                        >
+                          <MaterialCommunityIcons
+                            name="calendar-alert"
+                            size={18}
+                            color={vencido ? COLORS.errText : COLORS.warnText}
+                          />
+                          <View style={styles.lowStockInfo}>
+                            <Text
+                              variant="bodyMedium"
+                              style={[
+                                styles.lowStockTitle,
+                                { color: vencido ? COLORS.errText : COLORS.warnText },
+                              ]}
+                            >
+                              {vencido ? 'Vencido' : 'Por vencer'}: {v.nombre} ({v.pesoBolsaKg} kg)
+                            </Text>
+                            <Text variant="bodySmall" style={styles.muted}>
+                              Lote #{v.idLote} ({v.cantidadRestanteKg.toFixed(1)} kg) · Vence{' '}
+                              {v.fechaVencimiento}
+                              {!vencido ? ` (en ${v.diffDays}d)` : ''}
+                            </Text>
+                          </View>
+                          <Button
+                            compact
+                            mode="outlined"
+                            onPress={() => router.push('/(encargado)/(tabs)/stock')}
+                            textColor={vencido ? COLORS.errText : COLORS.warnText}
+                            style={styles.reponerBtn}
+                          >
+                            Ver
+                          </Button>
+                        </View>
+                      );
+                    })}
+                    {avisosBajoStock.length > 0 ? <Divider style={styles.divider} /> : null}
+                  </View>
+                ) : null}
 
                 {avisosBajoStock.length > 0 ? (
                   <View style={styles.lowStockSection}>

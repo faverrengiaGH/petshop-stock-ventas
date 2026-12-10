@@ -410,6 +410,8 @@ async function main() {
       });
 
       for (const l of entry.lotes) {
+        const expDate = new Date(`${l.fecha}T00:00:00.000Z`);
+        expDate.setMonth(expDate.getMonth() + 6);
         await tx.lote.create({
           data: {
             idProducto,
@@ -420,6 +422,7 @@ async function main() {
             precioCompraKg: new Prisma.Decimal(l.costoKg).toDecimalPlaces(2),
             esStockInicial: l.inicial,
             fechaIngreso: new Date(`${l.fecha}T00:00:00.000Z`),
+            fechaVencimiento: expDate,
           },
         });
         lotesCreados += 1;
@@ -676,6 +679,94 @@ async function main() {
         },
         update: {},
       });
+    }
+  }
+
+  // Backfill de fechaVencimiento para todos los lotes existentes (idempotente) + uno próximo a vencer
+  const lotesSinVenc = await prisma.lote.findMany({
+    where: {
+      sucursal: { idOrganizacion: org.idOrganizacion },
+      fechaVencimiento: null,
+    },
+    orderBy: [{ fechaIngreso: 'asc' }, { idLote: 'asc' }],
+  });
+  for (let idx = 0; idx < lotesSinVenc.length; idx++) {
+    const lote = lotesSinVenc[idx]!;
+    const vto = new Date(lote.fechaIngreso);
+    vto.setMonth(vto.getMonth() + 6 + (idx % 4));
+    await prisma.lote.update({
+      where: { idLote: lote.idLote },
+      data: { fechaVencimiento: vto },
+    });
+  }
+
+  // Asegurar al menos 2 productos con lotes activos próximos a vencer en Sucursal Centro
+  const lotesActivosCentro = await prisma.lote.findMany({
+    where: {
+      idSucursal: centro.idSucursal,
+      cantidadRestanteKg: { gt: 0 },
+    },
+    orderBy: [{ fechaIngreso: 'asc' }, { idLote: 'asc' }],
+  });
+  const productosMarcados = new Set<number>();
+  const fechasCercanas = ['2026-12-22T00:00:00.000Z', '2026-12-26T00:00:00.000Z'];
+  for (const lote of lotesActivosCentro) {
+    if (productosMarcados.has(lote.idProducto)) continue;
+    const fechaTarget = fechasCercanas[productosMarcados.size];
+    if (!fechaTarget) break;
+    await prisma.lote.update({
+      where: { idLote: lote.idLote },
+      data: { fechaVencimiento: new Date(fechaTarget) },
+    });
+    productosMarcados.add(lote.idProducto);
+  }
+
+  // Historial inicial de cambios de precios (idempotente)
+  const adminUser = await prisma.usuario.findFirst({
+    where: { idOrganizacion: org.idOrganizacion, rol: 'ADMINISTRADOR' },
+    select: { idUsuario: true },
+  });
+  if (
+    adminUser &&
+    (await prisma.historialPrecio.count({ where: { idOrganizacion: org.idOrganizacion } })) === 0
+  ) {
+    const dogChowId = prodByName.get('Dog Chow Adulto');
+    const proPlanId = prodByName.get('Pro Plan Cachorro');
+    const histRows = [
+      dogChowId
+        ? {
+            idOrganizacion: org.idOrganizacion,
+            idSucursal: centro.idSucursal,
+            idProducto: dogChowId,
+            idUsuario: adminUser.idUsuario,
+            precioBolsaAnterior: new Prisma.Decimal(54000),
+            precioBolsaNuevo: new Prisma.Decimal(60000),
+            precioKgAnterior: new Prisma.Decimal(3100),
+            precioKgNuevo: new Prisma.Decimal(3450),
+            variacionBolsaPct: new Prisma.Decimal(11.11),
+            variacionKgPct: new Prisma.Decimal(11.29),
+            fechaHora: new Date('2026-12-03T14:20:00.000Z'),
+          }
+        : null,
+      proPlanId
+        ? {
+            idOrganizacion: org.idOrganizacion,
+            idSucursal: centro.idSucursal,
+            idProducto: proPlanId,
+            idUsuario: adminUser.idUsuario,
+            precioBolsaAnterior: new Prisma.Decimal(66000),
+            precioBolsaNuevo: new Prisma.Decimal(72000),
+            precioKgAnterior: new Prisma.Decimal(4700),
+            precioKgNuevo: new Prisma.Decimal(5100),
+            variacionBolsaPct: new Prisma.Decimal(9.09),
+            variacionKgPct: new Prisma.Decimal(8.51),
+            fechaHora: new Date('2026-12-06T11:05:00.000Z'),
+          }
+        : null,
+    ].filter((r): r is NonNullable<typeof r> => r !== null);
+
+    if (histRows.length > 0) {
+      await prisma.historialPrecio.createMany({ data: histRows });
     }
   }
 

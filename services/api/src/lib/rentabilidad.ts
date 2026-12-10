@@ -54,6 +54,7 @@ export async function aggregateRange(
     prisma.venta.findMany({
       where: {
         idSucursal: { in: idSucursales },
+        anulada: false,
         fechaHora: { gte: range.start, lt: range.endExclusive },
       },
       include: {

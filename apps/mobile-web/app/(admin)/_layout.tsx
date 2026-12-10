@@ -11,6 +11,7 @@ import { COLORS, RADIUS, SPACING } from '../../src/theme/theme';
 const ADMIN_NAV = [
   { href: '/(admin)/resumen', match: '/resumen', label: 'Resumen', icon: 'view-dashboard-outline' },
   { href: '/(admin)/sucursales', match: '/sucursales', label: 'Sucursales', icon: 'storefront-outline' },
+  { href: '/(admin)/productos', match: '/productos', label: 'Productos', icon: 'package-variant-closed' },
   { href: '/(admin)/encargados', match: '/encargados', label: 'Encargados', icon: 'account-group-outline' },
   { href: '/(admin)/reportes', match: '/reportes', label: 'Reportes', icon: 'chart-box-outline' },
 ] as const;
@@ -132,6 +133,16 @@ export default function AdminLayout() {
           headerTitle: 'Sucursales',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="storefront-outline" size={size} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="productos"
+        options={{
+          title: 'Productos',
+          headerTitle: 'Productos',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="package-variant-closed" size={size} color={color as string} />
           ),
         }}
       />

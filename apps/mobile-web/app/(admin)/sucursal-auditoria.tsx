@@ -27,7 +27,7 @@ function formatFechaHora(iso: string): string {
 
 export default function AdminSucursalAuditoriaScreen() {
   const { idSucursal: paramId } = useLocalSearchParams<{ idSucursal?: string }>();
-  const { sucursales, ajustes } = useStore();
+  const { sucursales, ajustes, auditoriaVentas } = useStore();
   const { isWideScreen } = useDeviceFontScale();
 
   const idSucursal = Number(paramId) || (sucursales[0]?.idSucursal ?? 1);
@@ -44,6 +44,14 @@ export default function AdminSucursalAuditoriaScreen() {
         })
         .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
     [ajustes, idSucursal, filtroTipo],
+  );
+
+  const historialVentas = useMemo(
+    () =>
+      auditoriaVentas
+        .filter((a) => a.idSucursal === idSucursal)
+        .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
+    [auditoriaVentas, idSucursal],
   );
 
   const totalMermasHistorial = useMemo(
@@ -141,6 +149,48 @@ export default function AdminSucursalAuditoriaScreen() {
                 </View>
               );
             })
+          )}
+        </Card.Content>
+      </Card>
+
+      <Card mode="outlined" style={styles.card}>
+        <Card.Content style={styles.content}>
+          <Text variant="titleMedium" style={styles.title}>
+            Auditoría de ventas ({historialVentas.length})
+          </Text>
+          {historialVentas.length === 0 ? (
+            <Text variant="bodyMedium" style={styles.muted}>
+              Sin ediciones ni anulaciones de ventas registradas.
+            </Text>
+          ) : (
+            historialVentas.map((av, idx) => (
+              <View key={av.idAuditoria} style={styles.histRow}>
+                <View style={styles.rowBetween}>
+                  <Text
+                    variant="labelMedium"
+                    style={[
+                      styles.tipoBadge,
+                      av.accion === 'ANULACION' && styles.errText,
+                    ]}
+                  >
+                    {av.accion === 'ANULACION' ? 'Anulación' : 'Edición'} · Venta #{av.idVenta}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.muted}>
+                    {formatFechaHora(av.fechaHora)}
+                  </Text>
+                </View>
+                <Text variant="bodyMedium" style={[styles.title, styles.tabular]}>
+                  {av.resumenAnterior} → {av.resumenNuevo}
+                </Text>
+                <Text variant="bodySmall" style={styles.muted}>
+                  Por {av.usuarioNombre}
+                </Text>
+                <Text variant="bodySmall" style={styles.motivoText}>
+                  Motivo: {av.motivo}
+                </Text>
+                {idx < historialVentas.length - 1 ? <Divider style={styles.divider} /> : null}
+              </View>
+            ))
           )}
         </Card.Content>
       </Card>

@@ -13,15 +13,19 @@ import type {
   AjusteStock,
   AlertaActiva,
   Anotacion,
+  AuditoriaVentaItem,
   ConceptoGasto,
   ContactoSucursal,
   EstadoStock,
   GastoFijo,
+  HistorialPrecioItem,
   LoteItem,
+  MetodoPago,
   ReporteConsolidado,
   ReporteMensual,
   StockSucursalItem,
   SucursalResumen,
+  TransferenciaStockItem,
   Usuario,
   VentaItemInput,
   VentaRegistrada,
@@ -49,6 +53,9 @@ interface StoreContextValue {
   anotaciones: Anotacion[];
   contactos: ContactoSucursal[];
   alertas: AlertaActiva[];
+  historialPrecios: HistorialPrecioItem[];
+  transferencias: TransferenciaStockItem[];
+  auditoriaVentas: AuditoriaVentaItem[];
   marcas: string[];
   categorias: string[];
   loading: boolean;
@@ -62,7 +69,21 @@ interface StoreContextValue {
     idSucursal: number,
     vendedorNombre: string,
     items: VentaItemInput[],
+    metodoPago?: MetodoPago,
   ) => Promise<VentaRegistrada>;
+  anularVenta: (idSucursal: number, idVenta: number, motivo: string) => Promise<VentaRegistrada>;
+  editarVenta: (
+    idSucursal: number,
+    idVenta: number,
+    body: { metodoPago?: MetodoPago; totalManual?: number; motivo: string },
+  ) => Promise<VentaRegistrada>;
+  transferirStock: (params: {
+    idSucursalOrigen: number;
+    idSucursalDestino: number;
+    idProducto: number;
+    cantidadKg: number;
+    motivo?: string;
+  }) => Promise<TransferenciaStockItem>;
   terminarBolsa: (
     idSucursal: number,
     idProducto: number,
@@ -87,6 +108,7 @@ interface StoreContextValue {
     cantidad: number;
     precioCompraUnitario: number;
     esStockInicial: boolean;
+    fechaVencimiento?: string | null;
   }) => Promise<void>;
   crearProductoEnSucursal: (params: {
     idSucursal: number;
@@ -245,6 +267,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       : [],
   );
   const [alertasFromApi, setAlertasFromApi] = useState<AlertaActiva[]>([]);
+  const [historialPrecios, setHistorialPrecios] = useState<HistorialPrecioItem[]>([]);
+  const [transferencias, setTransferencias] = useState<TransferenciaStockItem[]>([]);
+  const [auditoriaVentas, setAuditoriaVentas] = useState<AuditoriaVentaItem[]>([]);
   const [marcas, setMarcas] = useState<string[]>(() =>
     Array.from(new Set((USE_MOCKS ? INITIAL_STOCK : []).map((s) => s.marca))).sort((a, b) =>
       a.localeCompare(b),
@@ -273,11 +298,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSucursalData = useCallback(
     async (authToken: string, idSucursal: number) => {
-      const [stockRes, valRes, ajustesRes, alertasRes] = await Promise.all([
+      const [stockRes, valRes, ajustesRes, alertasRes, audVentasRes] = await Promise.all([
         api.listStock(authToken, idSucursal),
         api.getValorizacion(authToken, idSucursal),
         api.listAjustes(authToken, idSucursal),
         api.listAlertasSucursal(authToken, idSucursal).catch(() => []),
+        api.listAuditoriaVentas(authToken, idSucursal).catch(() => []),
       ]);
       const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
         prod.lotes.map((l) => ({
@@ -290,6 +316,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setLotes((prev) => [...prev.filter((l) => l.idSucursal !== idSucursal), ...flatLotes]);
       setAjustes((prev) =>
         [...prev.filter((a) => a.idSucursal !== idSucursal), ...ajustesRes].sort((a, b) =>
+          b.fechaHora.localeCompare(a.fechaHora),
+        ),
+      );
+      setAuditoriaVentas((prev) =>
+        [...prev.filter((a) => a.idSucursal !== idSucursal), ...audVentasRes].sort((a, b) =>
           b.fechaHora.localeCompare(a.fechaHora),
         ),
       );
@@ -320,6 +351,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           anotRes,
           contRes,
           alertasRes,
+          histPreciosRes,
+          audVentasRes,
         ] = await Promise.all([
           api.listProductos(token),
           api.listConceptosGasto(token),
@@ -331,6 +364,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           api.listAnotaciones(token, idSuc),
           api.listContactos(token, idSuc),
           api.listAlertasSucursal(token, idSuc).catch(() => []),
+          api.listHistorialPreciosSucursal(token, idSuc).catch(() => []),
+          api.listAuditoriaVentas(token, idSuc).catch(() => []),
         ]);
         const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
           prod.lotes.map((l) => ({
@@ -356,31 +391,41 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setAnotaciones(anotRes);
         setContactos(contRes);
         setAlertasFromApi(alertasRes);
+        setHistorialPrecios(histPreciosRes);
+        setAuditoriaVentas(audVentasRes);
+        setTransferencias([]);
         syncCatalogMetadata([...prodRes, ...stockRes]);
       } else if (usuario.rol === 'ADMINISTRADOR') {
-        const [sucRes, encRes, prodRes, conceptosRes, alertasRes] = await Promise.all([
-          api.listSucursales(token),
-          api.listEncargados(token),
-          api.listProductos(token),
-          api.listConceptosGasto(token),
-          api.listAlertas(token),
-        ]);
+        const [sucRes, encRes, prodRes, conceptosRes, alertasRes, histPreciosRes, transRes] =
+          await Promise.all([
+            api.listSucursales(token),
+            api.listEncargados(token),
+            api.listProductos(token),
+            api.listConceptosGasto(token),
+            api.listAlertas(token),
+            api.listAdminHistorialPrecios(token).catch(() => []),
+            api.listTransferencias(token).catch(() => []),
+          ]);
         setSucursales(sucRes);
         setEncargados(encRes);
         setConceptosGasto(conceptosRes);
         setAlertasFromApi(alertasRes);
+        setHistorialPrecios(histPreciosRes);
+        setTransferencias(transRes);
 
         const activas = sucRes.filter((s) => s.activa);
         const branchBundles = await Promise.all(
           activas.map(async (s) => {
-            const [stockRes, valRes, ventasRes, ajustesRes, gastosRes, anotRes] = await Promise.all([
-              api.listStock(token, s.idSucursal),
-              api.getValorizacion(token, s.idSucursal),
-              api.listVentas(token, s.idSucursal),
-              api.listAjustes(token, s.idSucursal),
-              api.listGastos(token, s.idSucursal),
-              api.listAnotaciones(token, s.idSucursal),
-            ]);
+            const [stockRes, valRes, ventasRes, ajustesRes, gastosRes, anotRes, audVentasRes] =
+              await Promise.all([
+                api.listStock(token, s.idSucursal),
+                api.getValorizacion(token, s.idSucursal),
+                api.listVentas(token, s.idSucursal),
+                api.listAjustes(token, s.idSucursal),
+                api.listGastos(token, s.idSucursal),
+                api.listAnotaciones(token, s.idSucursal),
+                api.listAuditoriaVentas(token, s.idSucursal).catch(() => []),
+              ]);
             const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
               prod.lotes.map((l) => ({
                 ...l,
@@ -388,7 +433,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 idProducto: prod.idProducto,
               })),
             );
-            return { stockRes, flatLotes, ventasRes, ajustesRes, gastosRes, anotRes };
+            return { stockRes, flatLotes, ventasRes, ajustesRes, gastosRes, anotRes, audVentasRes };
           }),
         );
 
@@ -403,6 +448,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setAjustes(
           branchBundles
             .flatMap((b) => b.ajustesRes)
+            .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
+        );
+        setAuditoriaVentas(
+          branchBundles
+            .flatMap((b) => b.audVentasRes)
             .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
         );
         setGastos(branchBundles.flatMap((b) => b.gastosRes));
@@ -464,9 +514,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     idSucursal: number,
     vendedorNombre: string,
     items: VentaItemInput[],
+    metodoPago: MetodoPago = 'EFECTIVO',
   ): Promise<VentaRegistrada> {
     if (!USE_MOCKS && token) {
-      const nuevaVenta = await api.createVenta(token, items);
+      const nuevaVenta = await api.createVenta(token, items, metodoPago);
       setVentas((prev) => [nuevaVenta, ...prev]);
       await refreshSucursalData(token, idSucursal);
       return nuevaVenta;
@@ -551,6 +602,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       fechaHora: new Date().toISOString(),
       vendedorNombre,
       total: Number(totalVenta.toFixed(2)),
+      metodoPago,
+      anulada: false,
       costoFifoTotal: Number(costoFifoTotal.toFixed(2)),
       items: detalles,
     };
@@ -756,6 +809,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     cantidad: number;
     precioCompraUnitario: number;
     esStockInicial: boolean;
+    fechaVencimiento?: string | null;
   }) {
     if (!USE_MOCKS && token) {
       await api.createLote(token, params.idSucursal, {
@@ -764,6 +818,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         cantidad: params.cantidad,
         precioCompraUnitario: params.precioCompraUnitario,
         esStockInicial: params.esStockInicial,
+        ...(params.fechaVencimiento ? { fechaVencimiento: params.fechaVencimiento } : {}),
       });
       await refreshSucursalData(token, params.idSucursal);
       return;
@@ -1378,6 +1433,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return list;
   }, [alertasFromApi, stock, sucursales]);
 
+  async function anularVenta(
+    idSucursal: number,
+    idVenta: number,
+    motivo: string,
+  ): Promise<VentaRegistrada> {
+    if (!USE_MOCKS && token) {
+      const anulada = await api.anularVenta(token, idSucursal, idVenta, motivo);
+      setVentas((prev) => prev.map((v) => (v.idVenta === idVenta ? anulada : v)));
+      await refreshSucursalData(token, idSucursal);
+      return anulada;
+    }
+    throw new Error('Anulación disponible solo con servidor activo.');
+  }
+
+  async function editarVenta(
+    idSucursal: number,
+    idVenta: number,
+    body: { metodoPago?: MetodoPago; totalManual?: number; motivo: string },
+  ): Promise<VentaRegistrada> {
+    if (!USE_MOCKS && token) {
+      const editada = await api.editarVenta(token, idSucursal, idVenta, body);
+      setVentas((prev) => prev.map((v) => (v.idVenta === idVenta ? editada : v)));
+      await refreshSucursalData(token, idSucursal);
+      return editada;
+    }
+    throw new Error('Edición disponible solo con servidor activo.');
+  }
+
+  async function transferirStock(params: {
+    idSucursalOrigen: number;
+    idSucursalDestino: number;
+    idProducto: number;
+    cantidadKg: number;
+    motivo?: string;
+  }): Promise<TransferenciaStockItem> {
+    if (!USE_MOCKS && token) {
+      const creada = await api.createTransferencia(token, params);
+      setTransferencias((prev) => [creada, ...prev]);
+      await refreshAll();
+      return creada;
+    }
+    throw new Error('Transferencias disponibles solo con servidor activo.');
+  }
+
   return (
     <StoreContext.Provider
       value={{
@@ -1392,6 +1491,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         anotaciones,
         contactos,
         alertas,
+        historialPrecios,
+        transferencias,
+        auditoriaVentas,
         marcas,
         categorias,
         loading,
@@ -1400,6 +1502,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         registrarMarca,
         registrarCategoria,
         registrarVenta,
+        anularVenta,
+        editarVenta,
+        transferirStock,
         terminarBolsa,
         registrarAuditoriaStock,
         obtenerRemanenteBolsa,

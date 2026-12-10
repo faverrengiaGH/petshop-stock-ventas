@@ -2,11 +2,14 @@ import type {
   AjusteStock,
   AlertaActiva,
   Anotacion,
+  AuditoriaVentaItem,
   ConceptoGasto,
   ContactoSucursal,
   GastoFijo,
+  HistorialPrecioItem,
   LoginResponse,
   LoteItem,
+  MetodoPago,
   ProductoCatalogo,
   RemanenteBolsaResponse,
   ReporteConsolidado,
@@ -14,6 +17,7 @@ import type {
   StockDetailItem,
   StockSucursalItem,
   SucursalResumen,
+  TransferenciaStockItem,
   Usuario,
   ValorizacionProducto,
   VentaItemInput,
@@ -196,6 +200,7 @@ export const api = {
       precioCompraUnitario: number;
       esStockInicial: boolean;
       fechaIngreso?: string;
+      fechaVencimiento?: string | null;
     },
   ) =>
     apiFetch<{ lote: LoteItem; stock: StockSucursalItem }>(`/sucursales/${idSucursal}/lotes`, {
@@ -205,6 +210,8 @@ export const api = {
     }),
   getValorizacion: (token: string, idSucursal: number) =>
     apiFetch<ValorizacionProducto[]>(`/sucursales/${idSucursal}/valorizacion`, { token }),
+  listHistorialPreciosSucursal: (token: string, idSucursal: number) =>
+    apiFetch<HistorialPrecioItem[]>(`/sucursales/${idSucursal}/historial-precios`, { token }),
 
   // Ajustes / Remanente bolsa / Auditoría de stock
   getRemanenteBolsa: (token: string, idSucursal: number, idProducto: number) =>
@@ -247,8 +254,27 @@ export const api = {
   ) => apiFetch<AjusteStock>(`/sucursales/${idSucursal}/ajustes`, { method: 'POST', token, body }),
 
   // Ventas
-  createVenta: (token: string, items: VentaItemInput[]) =>
-    apiFetch<VentaRegistrada>('/ventas', { method: 'POST', token, body: { items } }),
+  createVenta: (token: string, items: VentaItemInput[], metodoPago: MetodoPago = 'EFECTIVO') =>
+    apiFetch<VentaRegistrada>('/ventas', { method: 'POST', token, body: { metodoPago, items } }),
+  anularVenta: (token: string, idSucursal: number, idVenta: number, motivo: string) =>
+    apiFetch<VentaRegistrada>(`/sucursales/${idSucursal}/ventas/${idVenta}/anular`, {
+      method: 'POST',
+      token,
+      body: { motivo },
+    }),
+  editarVenta: (
+    token: string,
+    idSucursal: number,
+    idVenta: number,
+    body: { metodoPago?: MetodoPago; totalManual?: number; motivo: string },
+  ) =>
+    apiFetch<VentaRegistrada>(`/sucursales/${idSucursal}/ventas/${idVenta}`, {
+      method: 'PATCH',
+      token,
+      body,
+    }),
+  listAuditoriaVentas: (token: string, idSucursal: number) =>
+    apiFetch<AuditoriaVentaItem[]>(`/sucursales/${idSucursal}/auditoria-ventas`, { token }),
   listVentas: async (token: string, idSucursal: number, limit = 100) => {
     const res = await apiFetch<{
       data: VentaRegistrada[];
@@ -375,4 +401,20 @@ export const api = {
     apiFetch<AlertaActiva[]>('/admin/alertas?resuelta=false', { token }),
   listAlertasSucursal: (token: string, idSucursal: number) =>
     apiFetch<AlertaActiva[]>(`/sucursales/${idSucursal}/alertas?resuelta=false`, { token }),
+  listAdminHistorialPrecios: (token: string, idSucursal?: number) => {
+    const qs = idSucursal ? `?idSucursal=${idSucursal}` : '';
+    return apiFetch<HistorialPrecioItem[]>(`/admin/historial-precios${qs}`, { token });
+  },
+  listTransferencias: (token: string) =>
+    apiFetch<TransferenciaStockItem[]>('/admin/transferencias', { token }),
+  createTransferencia: (
+    token: string,
+    body: {
+      idSucursalOrigen: number;
+      idSucursalDestino: number;
+      idProducto: number;
+      cantidadKg: number;
+      motivo?: string;
+    },
+  ) => apiFetch<TransferenciaStockItem>('/admin/transferencias', { method: 'POST', token, body }),
 };

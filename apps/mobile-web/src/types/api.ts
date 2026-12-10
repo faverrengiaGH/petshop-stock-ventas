@@ -1,6 +1,7 @@
 export type Rol = 'ENCARGADO' | 'ADMINISTRADOR';
 export type FormatoVenta = 'BOLSA' | 'KG';
 export type EstadoStock = 'NORMAL' | 'BAJO' | 'AGOTADO' | 'INACTIVO';
+export type MetodoPago = 'EFECTIVO' | 'TRANSFERENCIA' | 'DEBITO' | 'CREDITO';
 
 export interface Usuario {
   idUsuario: number;
@@ -27,6 +28,7 @@ export interface LoteItem {
   precioCompraKg: number;
   esStockInicial: boolean;
   fechaIngreso: string;
+  fechaVencimiento?: string | null;
 }
 
 export interface StockSucursalItem {
@@ -61,6 +63,11 @@ export interface VentaRegistrada {
   fechaHora: string;
   vendedorNombre: string;
   total: number;
+  metodoPago: MetodoPago;
+  anulada: boolean;
+  fechaAnulacion?: string | null;
+  motivoAnulacion?: string | null;
+  usuarioAnulacionNombre?: string | null;
   costoFifoTotal: number;
   items: {
     idProducto: number;
@@ -72,6 +79,51 @@ export interface VentaRegistrada {
     descuentoPromocion?: number;
     subtotal: number;
   }[];
+}
+
+export interface HistorialPrecioItem {
+  idHistorial: number;
+  idSucursal: number;
+  sucursalNombre: string;
+  idProducto: number;
+  productoNombre: string;
+  pesoBolsaKg: number;
+  usuarioNombre: string;
+  precioBolsaAnterior: number | null;
+  precioBolsaNuevo: number | null;
+  precioKgAnterior: number | null;
+  precioKgNuevo: number | null;
+  variacionBolsaPct: number | null;
+  variacionKgPct: number | null;
+  fechaHora: string;
+}
+
+export interface TransferenciaStockItem {
+  idTransferencia: number;
+  idSucursalOrigen: number;
+  sucursalOrigenNombre: string;
+  idSucursalDestino: number;
+  sucursalDestinoNombre: string;
+  idProducto: number;
+  productoNombre: string;
+  pesoBolsaKg: number;
+  usuarioNombre: string;
+  cantidadKg: number;
+  costoFifoTotal: number;
+  motivo?: string | null;
+  fechaHora: string;
+}
+
+export interface AuditoriaVentaItem {
+  idAuditoria: number;
+  idSucursal: number;
+  idVenta: number;
+  usuarioNombre: string;
+  accion: 'EDICION' | 'ANULACION' | string;
+  motivo: string;
+  resumenAnterior: string;
+  resumenNuevo: string;
+  fechaHora: string;
 }
 
 export interface ContactoSucursal {

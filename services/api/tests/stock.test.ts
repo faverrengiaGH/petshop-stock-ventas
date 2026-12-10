@@ -110,6 +110,9 @@ describe('Catálogo, Stock, Lotes (CU-04), Precios/RN-06-2 (CU-06), Baja (CU-09)
 
   after(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await prisma.historialPrecio.deleteMany({
+      where: { idOrganizacion: { in: [orgAId, orgBId] } },
+    });
     await prisma.lote.deleteMany({ where: { idSucursal: { in: [sucA1Id, sucA2Id, sucB1Id] } } });
     await prisma.stockSucursal.deleteMany({
       where: { idSucursal: { in: [sucA1Id, sucA2Id, sucB1Id] } },

@@ -177,6 +177,8 @@ export const INITIAL_VENTAS: VentaRegistrada[] = [
     fechaHora: '2026-12-03T10:15:00-03:00',
     vendedorNombre: 'Fulano Pérez',
     total: 8000,
+    metodoPago: 'EFECTIVO',
+    anulada: false,
     costoFifoTotal: 5000,
     items: [
       {
@@ -196,6 +198,8 @@ export const INITIAL_VENTAS: VentaRegistrada[] = [
     fechaHora: '2026-12-03T09:40:00-03:00',
     vendedorNombre: 'Sofía Martínez',
     total: 61000,
+    metodoPago: 'EFECTIVO',
+    anulada: false,
     costoFifoTotal: 42000,
     items: [
       {

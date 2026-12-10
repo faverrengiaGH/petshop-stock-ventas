@@ -12,6 +12,7 @@ import { encargadosRouter } from './routes/encargados.routes';
 import { conceptosGastoRouter, operacionesRouter } from './routes/operaciones.routes';
 import { productosRouter } from './routes/productos.routes';
 import { adminReportesRouter, sucursalReportesRouter } from './routes/reportes.routes';
+import { adminOperacionesRouter } from './routes/admin-operaciones.routes';
 import { stockRouter } from './routes/stock.routes';
 import { sucursalesRouter } from './routes/sucursales.routes';
 import { sucursalVentasRouter, ventasRouter } from './routes/ventas.routes';
@@ -58,6 +59,7 @@ app.use('/api/v1/sucursales', operacionesRouter);
 app.use('/api/v1/sucursales', sucursalReportesRouter);
 app.use('/api/v1/sucursales', sucursalAlertasRouter);
 app.use('/api/v1/admin', adminReportesRouter);
+app.use('/api/v1/admin', adminOperacionesRouter);
 app.use('/api/v1/admin', alertasRouter);
 app.use('/api/v1/encargados', encargadosRouter);
 
