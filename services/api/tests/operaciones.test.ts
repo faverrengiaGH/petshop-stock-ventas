@@ -93,6 +93,7 @@ describe('Operaciones de Sucursal: Gastos Fijos (CU-11), Anotaciones (CU-10/15) 
   after(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await prisma.gastoFijo.deleteMany({ where: { idSucursal: { in: [suc1Id, suc2Id] } } });
+    await prisma.conceptoGasto.deleteMany({ where: { idOrganizacion: orgId } });
     await prisma.anotacion.deleteMany({ where: { idSucursal: { in: [suc1Id, suc2Id] } } });
     await prisma.contactoSucursal.deleteMany({ where: { idSucursal: { in: [suc1Id, suc2Id] } } });
     await prisma.usuario.deleteMany({ where: { idOrganizacion: orgId } });
@@ -149,6 +150,66 @@ describe('Operaciones de Sucursal: Gastos Fijos (CU-11), Anotaciones (CU-10/15) 
       headers: { Authorization: `Bearer ${enc1Token}` },
     });
     assert.equal(delRes.status, 204);
+  });
+
+  it('Costos nomenclados: precarga conceptos estándar, alta sin duplicados y gasto por idConcepto + filtro anual', async () => {
+    const conceptosRes = await fetch(`${baseUrl}/conceptos-gasto`, {
+      headers: { Authorization: `Bearer ${enc1Token}` },
+    });
+    assert.equal(conceptosRes.status, 200);
+    const conceptos = (await conceptosRes.json()) as { idConcepto: number; nombre: string }[];
+    assert.ok(conceptos.length >= 9);
+    const alquiler = conceptos.find((c) => c.nombre === 'Alquiler');
+    assert.ok(alquiler);
+
+    // Duplicado por mayúsculas/minúsculas -> 409
+    const dupRes = await fetch(`${baseUrl}/conceptos-gasto`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${enc1Token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre: 'alquiler' }),
+    });
+    assert.equal(dupRes.status, 409);
+
+    // Alta de concepto nuevo
+    const newConcRes = await fetch(`${baseUrl}/conceptos-gasto`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${enc1Token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre: 'Seguridad y alarma' }),
+    });
+    assert.equal(newConcRes.status, 201);
+    const seg = (await newConcRes.json()) as { idConcepto: number; nombre: string };
+    assert.equal(seg.nombre, 'Seguridad y alarma');
+
+    // Gasto nomenclado sin descripción -> hereda nombre del concepto
+    const g1Res = await fetch(`${baseUrl}/sucursales/${suc1Id}/gastos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${enc1Token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idConcepto: seg.idConcepto, monto: 38000, periodo: '2026-11' }),
+    });
+    assert.equal(g1Res.status, 201);
+    const g1 = (await g1Res.json()) as {
+      idGasto: number;
+      idConcepto: number;
+      conceptoNombre: string;
+      descripcion: string;
+    };
+    assert.equal(g1.idConcepto, seg.idConcepto);
+    assert.equal(g1.conceptoNombre, 'Seguridad y alarma');
+    assert.equal(g1.descripcion, 'Seguridad y alarma');
+
+    // Filtro por año ?anio=2026
+    const anualRes = await fetch(`${baseUrl}/sucursales/${suc1Id}/gastos?anio=2026`, {
+      headers: { Authorization: `Bearer ${enc1Token}` },
+    });
+    assert.equal(anualRes.status, 200);
+    const anuales = (await anualRes.json()) as { idGasto: number }[];
+    assert.ok(anuales.some((g) => g.idGasto === g1.idGasto));
+
+    // Limpiar gasto creado
+    await fetch(`${baseUrl}/sucursales/${suc1Id}/gastos/${g1.idGasto}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${enc1Token}` },
+    });
   });
 
   it('CU-10/15: CRUD de anotaciones con límite 2000 chars y orden descendente', async () => {

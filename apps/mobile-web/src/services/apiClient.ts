@@ -2,6 +2,7 @@ import type {
   AjusteStock,
   AlertaActiva,
   Anotacion,
+  ConceptoGasto,
   ContactoSucursal,
   GastoFijo,
   LoginResponse,
@@ -256,19 +257,32 @@ export const api = {
     return res.data;
   },
 
-  // Gastos fijos
-  listGastos: (token: string, idSucursal: number) =>
-    apiFetch<GastoFijo[]>(`/sucursales/${idSucursal}/gastos`, { token }),
+  // Conceptos de gasto (nomenclador) y Gastos fijos
+  listConceptosGasto: (token: string) =>
+    apiFetch<ConceptoGasto[]>('/conceptos-gasto', { token }),
+  createConceptoGasto: (token: string, nombre: string) =>
+    apiFetch<ConceptoGasto>('/conceptos-gasto', {
+      method: 'POST',
+      token,
+      body: { nombre },
+    }),
+  listGastos: (token: string, idSucursal: number, params?: { periodo?: string; anio?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.periodo) qs.set('periodo', params.periodo);
+    if (params?.anio) qs.set('anio', params.anio);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<GastoFijo[]>(`/sucursales/${idSucursal}/gastos${suffix}`, { token });
+  },
   createGasto: (
     token: string,
     idSucursal: number,
-    body: { descripcion: string; monto: number; periodo: string },
+    body: { idConcepto?: number; descripcion?: string; monto: number; periodo: string },
   ) => apiFetch<GastoFijo>(`/sucursales/${idSucursal}/gastos`, { method: 'POST', token, body }),
   updateGasto: (
     token: string,
     idSucursal: number,
     idGasto: number,
-    body: { descripcion?: string; monto?: number; periodo?: string },
+    body: { idConcepto?: number | null; descripcion?: string; monto?: number; periodo?: string },
   ) =>
     apiFetch<GastoFijo>(`/sucursales/${idSucursal}/gastos/${idGasto}`, {
       method: 'PATCH',
