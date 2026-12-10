@@ -20,6 +20,7 @@ enum FormatoVenta {
 enum TipoAjusteStock {
   MERMA_CIERRE_BOLSA
   AJUSTE_MANUAL
+  AUDITORIA_INVENTARIO
 }
 
 enum TipoAlerta {
@@ -200,15 +201,18 @@ model ConsumoLote {
 }
 
 model AjusteStock {
-  idAjuste   Int             @id @default(autoincrement()) @map("id_ajuste")
-  idSucursal Int             @map("id_sucursal")
-  idProducto Int             @map("id_producto")
-  idLote     Int             @map("id_lote")
-  idUsuario  Int             @map("id_usuario")
-  tipo       TipoAjusteStock
-  cantidadKg Decimal         @map("cantidad_kg") @db.Decimal(10, 3)
-  motivo     String          @db.VarChar(255)
-  fechaHora  DateTime        @default(now()) @map("fecha_hora")
+  idAjuste       Int             @id @default(autoincrement()) @map("id_ajuste")
+  idSucursal     Int             @map("id_sucursal")
+  idProducto     Int             @map("id_producto")
+  idLote         Int             @map("id_lote")
+  idUsuario      Int             @map("id_usuario")
+  tipo           TipoAjusteStock
+  cantidadKg     Decimal         @map("cantidad_kg") @db.Decimal(10, 3)
+  stockVirtualKg Decimal?        @map("stock_virtual_kg") @db.Decimal(10, 3)
+  stockFisicoKg  Decimal?        @map("stock_fisico_kg") @db.Decimal(10, 3)
+  diferenciaKg   Decimal?        @map("diferencia_kg") @db.Decimal(10, 3)
+  motivo         String          @db.VarChar(255)
+  fechaHora      DateTime        @default(now()) @map("fecha_hora")
 
   sucursal Sucursal @relation(fields: [idSucursal], references: [idSucursal])
   producto Producto @relation(fields: [idProducto], references: [idProducto])

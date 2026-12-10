@@ -20,6 +20,15 @@ export default function MasScreen() {
       <ScrollView contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}>
       <Card mode="outlined" style={styles.card}>
         <List.Item
+          title="Auditoría de stock"
+          description="Recuento físico, diferencias y cierres de bolsa"
+          left={(p) => <List.Icon {...p} icon="clipboard-check-outline" color={COLORS.primary} />}
+          right={(p) => <List.Icon {...p} icon="chevron-right" />}
+          onPress={() => router.push('/(encargado)/auditoria')}
+          style={styles.listItem}
+        />
+        <Divider />
+        <List.Item
           title="Ventas"
           description="Historial de la sucursal"
           left={(p) => <List.Icon {...p} icon="history" color={COLORS.primary} />}

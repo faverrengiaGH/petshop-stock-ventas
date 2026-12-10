@@ -94,6 +94,37 @@ export default function StockScreen() {
           />
         </Pressable>
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir auditoría de stock físico"
+          onPress={() => router.push('/(encargado)/auditoria')}
+          style={({ pressed }) => [
+            styles.valorizacionCard,
+            pressed && NEUMORPHIC.tilePressed,
+          ]}
+        >
+          <View style={styles.valorizacionLeft}>
+            <MaterialCommunityIcons
+              name="clipboard-check-outline"
+              size={22}
+              color={COLORS.primary}
+            />
+            <View style={styles.flex1}>
+              <Text variant="titleSmall" style={styles.title}>
+                Auditoría de stock y ajustes
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Recuento físico vs. virtual, ajuste de lotes e historial
+              </Text>
+            </View>
+          </View>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={22}
+            color={COLORS.mutedText}
+          />
+        </Pressable>
+
         <View style={styles.chipsRow}>
           <Chip
             selected={filtro === 'TODOS'}

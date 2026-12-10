@@ -311,18 +311,25 @@ describe('Ventas FIFO ACID (CU-03), Terminar Bolsa (CU-24) e Historial (CU-25)',
       },
       body: JSON.stringify({
         items: [
-          { idProducto: prod.idProducto, formato: 'KG', cantidad: 9.6, terminarBolsa: true },
+          {
+            idProducto: prod.idProducto,
+            formato: 'KG',
+            cantidad: 9.6,
+            terminarBolsa: true,
+            motivoCierreBolsa: 'Bolsa vacía con resto de polvo',
+          },
         ],
       }),
     });
     assert.equal(ventaRes.status, 201);
     const ventaBody = (await ventaRes.json()) as {
-      ajustes: { tipo: string; cantidadKg: number; costoMerma: number }[];
+      ajustes: { tipo: string; cantidadKg: number; costoMerma: number; motivo: string }[];
     };
     assert.equal(ventaBody.ajustes.length, 1);
     assert.equal(ventaBody.ajustes[0]?.tipo, 'MERMA_CIERRE_BOLSA');
     assert.equal(ventaBody.ajustes[0]?.cantidadKg, 0.4);
     assert.equal(ventaBody.ajustes[0]?.costoMerma, 800);
+    assert.equal(ventaBody.ajustes[0]?.motivo, 'Bolsa vacía con resto de polvo');
 
     // Ahora queda 10kg (bolsa entera). Vendemos 2.5kg sin terminar -> quedan 7.5kg -> remanente sugerido = 7.5kg
     const v2 = await fetch(`${baseUrl}/ventas`, {
@@ -377,6 +384,107 @@ describe('Ventas FIFO ACID (CU-03), Terminar Bolsa (CU-24) e Historial (CU-25)',
     });
     assert.equal(okAj.status, 201);
     assert.equal(((await okAj.json()) as { costoMerma: number }).costoMerma, 1000);
+  });
+
+  it('Auditoría de stock físico vs. virtual: faltante multi-lote FIFO, sobrante y GET /ajustes', async () => {
+    const { prod, lotes } = await seedProductoConLotes({
+      nombre: 'Prod Auditoria',
+      pesoBolsaKg: 15,
+      precioVentaBolsa: 45000,
+      precioVentaKg: 3500,
+      lotes: [
+        { kg: 4, precioCompraKg: 1000, fecha: '2026-12-01' },
+        { kg: 10, precioCompraKg: 2000, fecha: '2026-12-04' },
+      ],
+    });
+
+    // Sin diferencia (14 === 14) -> 400
+    const noDiffRes = await fetch(`${baseUrl}/sucursales/${suc1Id}/ajustes`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${enc1Token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idProducto: prod.idProducto,
+        tipo: 'AUDITORIA_INVENTARIO',
+        stockFisicoKg: 14,
+        motivo: 'Control de rutina sin cambios',
+      }),
+    });
+    assert.equal(noDiffRes.status, 400);
+
+    // Faltante de 6 kg (virtual 14 -> físico 8): consume 4 kg @ 1000 + 2 kg @ 2000 = $8000
+    const faltanteRes = await fetch(`${baseUrl}/sucursales/${suc1Id}/ajustes`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${enc1Token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idProducto: prod.idProducto,
+        tipo: 'AUDITORIA_INVENTARIO',
+        stockFisicoKg: 8,
+        motivo: 'Recuento físico semanal depósito',
+      }),
+    });
+    assert.equal(faltanteRes.status, 201);
+    const faltante = (await faltanteRes.json()) as {
+      diferenciaKg: number;
+      costoMerma: number;
+      impactoCosto: number;
+      stockVirtualKg: number;
+      stockFisicoKg: number;
+      lotesAjustados: { idLote: number; cantidadKg: number }[];
+    };
+    assert.equal(faltante.stockVirtualKg, 14);
+    assert.equal(faltante.stockFisicoKg, 8);
+    assert.equal(faltante.diferenciaKg, -6);
+    assert.equal(faltante.costoMerma, 8000);
+    assert.equal(faltante.impactoCosto, -8000);
+    assert.equal(faltante.lotesAjustados.length, 2);
+
+    const [l1After, l2After] = await Promise.all([
+      prisma.lote.findUniqueOrThrow({ where: { idLote: lotes[0]!.idLote } }),
+      prisma.lote.findUniqueOrThrow({ where: { idLote: lotes[1]!.idLote } }),
+    ]);
+    assert.equal(Number(l1After.cantidadRestanteKg), 0);
+    assert.equal(Number(l2After.cantidadRestanteKg), 8);
+
+    // Sobrante de +2.5 kg (virtual 8 -> físico 10.5) sobre lote más reciente (@ 2000) -> costoMerma 0, impacto +5000
+    const sobranteRes = await fetch(`${baseUrl}/sucursales/${suc1Id}/ajustes`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idProducto: prod.idProducto,
+        tipo: 'AUDITORIA_INVENTARIO',
+        stockFisicoKg: 10.5,
+        motivo: 'Bolsas recuperadas en depósito trasero',
+        idLote: lotes[1]!.idLote,
+      }),
+    });
+    assert.equal(sobranteRes.status, 201);
+    const sobrante = (await sobranteRes.json()) as {
+      diferenciaKg: number;
+      costoMerma: number;
+      impactoCosto: number;
+    };
+    assert.equal(sobrante.diferenciaKg, 2.5);
+    assert.equal(sobrante.costoMerma, 0);
+    assert.equal(sobrante.impactoCosto, 5000);
+
+    const stockFinal = await prisma.stockSucursal.findUniqueOrThrow({
+      where: { idSucursal_idProducto: { idSucursal: suc1Id, idProducto: prod.idProducto } },
+    });
+    assert.equal(Number(stockFinal.cantidadDisponibleKg), 10.5);
+
+    // GET /ajustes devuelve historial filtrado por tipo y producto con usuarioNombre
+    const listRes = await fetch(
+      `${baseUrl}/sucursales/${suc1Id}/ajustes?tipo=AUDITORIA_INVENTARIO&idProducto=${prod.idProducto}`,
+      { headers: { Authorization: `Bearer ${enc1Token}` } },
+    );
+    assert.equal(listRes.status, 200);
+    const hist = (await listRes.json()) as {
+      usuarioNombre: string;
+      tipo: string;
+      diferenciaKg: number;
+    }[];
+    assert.equal(hist.length, 3);
+    assert.ok(hist.every((h) => h.tipo === 'AUDITORIA_INVENTARIO' && h.usuarioNombre.length > 0));
   });
 
   it('impone permisos y aislamiento: ADMINISTRADOR no vende (403) y ENCARGADO no consulta otra sucursal (403)', async () => {
