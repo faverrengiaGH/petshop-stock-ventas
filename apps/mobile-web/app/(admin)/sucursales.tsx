@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   dialogScroll: { maxHeight: 420 },
   dialogScrollContent: { gap: SPACING.sm, paddingVertical: SPACING.sm },
   tabular: { fontVariant: ['tabular-nums'], color: COLORS.text },
-  dialog: { backgroundColor: COLORS.surface },
+  dialog: { backgroundColor: COLORS.surface, width: '92%', maxWidth: 520, alignSelf: 'center', borderRadius: RADIUS.tile },
   input: { backgroundColor: COLORS.surface },
   errText: { color: COLORS.errText, fontWeight: '600' },
 });

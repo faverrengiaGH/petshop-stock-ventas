@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   content: { gap: 10 },
   actionsRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  dialog: { backgroundColor: COLORS.surface },
+  dialog: { backgroundColor: COLORS.surface, width: '92%', maxWidth: 520, alignSelf: 'center', borderRadius: 12 },
   input: { backgroundColor: COLORS.surface },
   errText: { color: COLORS.errText, fontWeight: '600' },
 });
