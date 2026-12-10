@@ -327,6 +327,19 @@ describe('Catálogo, Stock, Lotes (CU-04), Precios/RN-06-2 (CU-06), Baja (CU-09)
     );
     assert.equal(bajaOk.status, 200);
     assert.equal(((await bajaOk.json()) as { estadoStock: string }).estadoStock, 'INACTIVO');
+
+    // Reactivación de producto en sucursal -> vuelve a activo=true y estadoStock BAJO (50 <= 60)
+    const reactivarOk = await fetch(
+      `${baseUrl}/sucursales/${sucA1Id}/stock/${prod.idProducto}/reactivar`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${encargadoA1Token}` },
+      },
+    );
+    assert.equal(reactivarOk.status, 200);
+    const reactivado = (await reactivarOk.json()) as { activo: boolean; estadoStock: string };
+    assert.equal(reactivado.activo, true);
+    assert.equal(reactivado.estadoStock, 'BAJO');
   });
 
   it('impone aislamiento multi-tenant: ENCARGADO no accede a otra sucursal y no se pueden ingresar productos de otra org', async () => {

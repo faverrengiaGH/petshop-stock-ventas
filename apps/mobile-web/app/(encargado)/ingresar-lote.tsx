@@ -1,7 +1,17 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Checkbox, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
+import {
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  Divider,
+  SegmentedButtons,
+  Snackbar,
+  Text,
+  TextInput,
+} from 'react-native-paper';
 import { NuevoProductoDialog } from '../../src/components/NuevoProductoDialog';
 import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { SearchablePicker } from '../../src/components/SearchablePicker';
@@ -10,9 +20,11 @@ import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
 import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
 
+const MARGEN_PRESETS = [25, 35, 45, 60];
+
 export default function IngresarLoteScreen() {
   const { usuario } = useAuth();
-  const { stock, ingresarLote } = useStore();
+  const { stock, ingresarLote, actualizarPrecios } = useStore();
   const { isWideScreen } = useDeviceFontScale();
   const idSucursal = usuario?.idSucursal ?? 1;
 
@@ -36,6 +48,13 @@ export default function IngresarLoteScreen() {
   const [cantidad, setCantidad] = useState('');
   const [costoUnit, setCostoUnit] = useState('');
   const [esInicial, setEsInicial] = useState(false);
+
+  // Sección separada opcional: recalcular y actualizar precio de venta a partir del nuevo costo
+  const [actualizarPrecio, setActualizarPrecio] = useState(false);
+  const [margenPct, setMargenPct] = useState('35');
+  const [nuevoPrecioBolsa, setNuevoPrecioBolsa] = useState('');
+  const [nuevoPrecioKg, setNuevoPrecioKg] = useState('');
+
   const [error, setError] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
   const [nuevoProdOpen, setNuevoProdOpen] = useState(false);
@@ -50,6 +69,34 @@ export default function IngresarLoteScreen() {
         ? Math.round((costoNum / prod.pesoBolsaKg) * 100) / 100
         : costoNum
       : 0;
+  const costoBolsaEquiv =
+    prod && costoKg > 0 ? Math.round(costoKg * prod.pesoBolsaKg * 100) / 100 : 0;
+
+  const margenActualConNuevoCosto =
+    prod && costoBolsaEquiv > 0 && prod.precioVentaBolsa != null
+      ? (((prod.precioVentaBolsa - costoBolsaEquiv) / costoBolsaEquiv) * 100).toFixed(1)
+      : null;
+
+  function recalcularPreciosDesdeMargen(pctStr: string, baseCostoBolsa = costoBolsaEquiv) {
+    setMargenPct(pctStr);
+    const pct = Number(pctStr.replace(',', '.'));
+    if (!prod || !Number.isFinite(pct) || pct < 0 || baseCostoBolsa <= 0) return;
+    const pBolsa = Math.round(baseCostoBolsa * (1 + pct / 100));
+    const pKg = prod.precioVentaKg != null ? Math.round((pBolsa / prod.pesoBolsaKg) * 100) / 100 : null;
+    setNuevoPrecioBolsa(String(pBolsa));
+    setNuevoPrecioKg(pKg != null ? String(pKg) : '');
+  }
+
+  function handleCostoChange(val: string) {
+    setCostoUnit(val);
+    if (!prod) return;
+    const num = Number(val.replace(',', '.')) || 0;
+    const newCostoKg = unidad === 'BOLSA' ? num / prod.pesoBolsaKg : num;
+    const newCostoBolsa = Math.round(newCostoKg * prod.pesoBolsaKg * 100) / 100;
+    if (actualizarPrecio && newCostoBolsa > 0) {
+      recalcularPreciosDesdeMargen(margenPct, newCostoBolsa);
+    }
+  }
 
   async function handleSave() {
     setError(null);
@@ -66,9 +113,32 @@ export default function IngresarLoteScreen() {
         precioCompraUnitario: costoNum,
         esStockInicial: esInicial,
       });
-      setSnack(`Lote cargado: +${totalKg.toFixed(2)} kg en ${prod.nombre}.`);
+
+      if (actualizarPrecio) {
+        const pBolsaVal = nuevoPrecioBolsa.trim()
+          ? Number(nuevoPrecioBolsa.replace(',', '.'))
+          : prod.precioVentaBolsa;
+        const pKgVal = nuevoPrecioKg.trim()
+          ? Number(nuevoPrecioKg.replace(',', '.'))
+          : prod.precioVentaKg;
+        await actualizarPrecios({
+          idSucursal,
+          idProducto: prod.idProducto,
+          precioVentaBolsa: pBolsaVal,
+          precioVentaKg: pKgVal,
+          promocionPorcentaje: prod.promocionPorcentaje ?? null,
+          stockMinimoKg: prod.stockMinimoKg,
+        });
+      }
+
+      setSnack(
+        actualizarPrecio
+          ? `Lote (+${totalKg.toFixed(2)} kg) y precios de venta actualizados en ${prod.nombre}.`
+          : `Lote cargado: +${totalKg.toFixed(2)} kg en ${prod.nombre}.`,
+      );
       setCantidad('');
       setCostoUnit('');
+      setActualizarPrecio(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el lote.');
     }
@@ -92,6 +162,9 @@ export default function IngresarLoteScreen() {
 
         <Card mode="outlined" style={styles.card}>
           <Card.Content style={styles.content}>
+            <Text variant="titleMedium" style={styles.title}>
+              1. Compra y costo del lote
+            </Text>
             <SearchablePicker
               label="Producto"
               value={String(idProducto)}
@@ -134,7 +207,7 @@ export default function IngresarLoteScreen() {
             />
 
             <TextInput
-              label={unidad === 'BOLSA' ? 'Bolsas' : 'Kg'}
+              label={unidad === 'BOLSA' ? 'Cantidad de bolsas' : 'Cantidad en kg'}
               value={cantidad}
               onChangeText={setCantidad}
               keyboardType="decimal-pad"
@@ -143,25 +216,118 @@ export default function IngresarLoteScreen() {
             />
 
             <TextInput
-              label={unidad === 'BOLSA' ? 'Costo por bolsa ($)' : 'Costo por kg ($)'}
+              label={unidad === 'BOLSA' ? 'Costo de compra por bolsa ($)' : 'Costo de compra por kg ($)'}
               value={costoUnit}
-              onChangeText={setCostoUnit}
+              onChangeText={handleCostoChange}
               keyboardType="decimal-pad"
               mode="outlined"
               style={styles.input}
             />
 
             <Text variant="bodyMedium" style={[styles.summary, styles.tabular]}>
-              {totalKg.toFixed(2)} kg · ${costoKg.toLocaleString('es-AR')}/kg
+              Ingreso: {totalKg.toFixed(2)} kg · Costo: ${costoBolsaEquiv.toLocaleString('es-AR')}/bolsa (${costoKg.toLocaleString('es-AR')}/kg)
             </Text>
-
-            {error ? <Text style={styles.errText}>{error}</Text> : null}
-
-            <Button mode="contained" onPress={handleSave} contentStyle={styles.btn}>
-              Guardar lote
-            </Button>
           </Card.Content>
         </Card>
+
+        {prod && costoBolsaEquiv > 0 ? (
+          <Card mode="outlined" style={styles.card}>
+            <Card.Content style={styles.content}>
+              <Text variant="titleMedium" style={styles.title}>
+                2. Precio de venta y margen automático
+              </Text>
+              <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+                Precio venta actual:{' '}
+                {prod.precioVentaBolsa != null
+                  ? `$${prod.precioVentaBolsa.toLocaleString('es-AR')}/bolsa`
+                  : 'Sin precio bolsa'}
+                {margenActualConNuevoCosto != null ? ` (margen actual: ${margenActualConNuevoCosto}%)` : ''}
+              </Text>
+              {margenActualConNuevoCosto != null && Number(margenActualConNuevoCosto) < 0 ? (
+                <Text variant="bodySmall" style={styles.errText}>
+                  Atención: el costo de este lote supera tu precio de venta actual.
+                </Text>
+              ) : null}
+
+              <Pressable
+                onPress={() => {
+                  const next = !actualizarPrecio;
+                  setActualizarPrecio(next);
+                  if (next) recalcularPreciosDesdeMargen(margenPct, costoBolsaEquiv);
+                }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: actualizarPrecio }}
+                style={[styles.checkRow, actualizarPrecio && styles.checkRowActive]}
+              >
+                <Checkbox
+                  status={actualizarPrecio ? 'checked' : 'unchecked'}
+                  onPress={() => {
+                    const next = !actualizarPrecio;
+                    setActualizarPrecio(next);
+                    if (next) recalcularPreciosDesdeMargen(margenPct, costoBolsaEquiv);
+                  }}
+                />
+                <View style={styles.flex1}>
+                  <Text variant="bodyLarge" style={styles.title}>
+                    Recalcular y actualizar precio de venta
+                  </Text>
+                  <Text variant="bodySmall" style={styles.muted}>
+                    Aplicá un % de ganancia sobre el costo del lote para actualizar el mostrador.
+                  </Text>
+                </View>
+              </Pressable>
+
+              {actualizarPrecio ? (
+                <>
+                  <Divider style={styles.divider} />
+                  <TextInput
+                    label="Margen de ganancia (%)"
+                    value={margenPct}
+                    onChangeText={(v) => recalcularPreciosDesdeMargen(v)}
+                    keyboardType="decimal-pad"
+                    mode="outlined"
+                    style={styles.input}
+                  />
+                  <View style={styles.chipsRow}>
+                    {MARGEN_PRESETS.map((pct) => (
+                      <Chip
+                        key={pct}
+                        selected={Number(margenPct) === pct}
+                        onPress={() => recalcularPreciosDesdeMargen(String(pct))}
+                      >
+                        +{pct}%
+                      </Chip>
+                    ))}
+                  </View>
+                  <TextInput
+                    label="Nuevo precio venta bolsa ($)"
+                    value={nuevoPrecioBolsa}
+                    onChangeText={setNuevoPrecioBolsa}
+                    keyboardType="decimal-pad"
+                    mode="outlined"
+                    style={styles.input}
+                  />
+                  {prod.precioVentaKg != null ? (
+                    <TextInput
+                      label="Nuevo precio venta kg ($)"
+                      value={nuevoPrecioKg}
+                      onChangeText={setNuevoPrecioKg}
+                      keyboardType="decimal-pad"
+                      mode="outlined"
+                      style={styles.input}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+            </Card.Content>
+          </Card>
+        ) : null}
+
+        {error ? <Text style={styles.errText}>{error}</Text> : null}
+
+        <Button mode="contained" onPress={handleSave} contentStyle={styles.btn}>
+          {actualizarPrecio ? 'Guardar lote y precios' : 'Guardar lote'}
+        </Button>
       </ScrollView>
 
       <NuevoProductoDialog
@@ -190,6 +356,8 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   title: { color: COLORS.text, fontWeight: '700' },
   muted: { color: COLORS.mutedText },
+  divider: { backgroundColor: COLORS.borderSubtle },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
