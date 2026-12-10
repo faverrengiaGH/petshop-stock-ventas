@@ -88,6 +88,9 @@ interface StoreContextValue {
     precioVentaBolsa: number | null;
     precioVentaKg: number | null;
     stockMinimoKg: number;
+    costoBolsaCompra?: number | null;
+    cantidadInicialBolsas?: number | null;
+    esStockInicial?: boolean;
   }) => Promise<StockSucursalItem>;
   editarProducto: (params: {
     idProducto: number;
@@ -658,6 +661,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     precioVentaBolsa: number | null;
     precioVentaKg: number | null;
     stockMinimoKg: number;
+    costoBolsaCompra?: number | null;
+    cantidadInicialBolsas?: number | null;
+    esStockInicial?: boolean;
   }): Promise<StockSucursalItem> {
     if (!USE_MOCKS && token) {
       const producto = await api.createProducto(token, {
@@ -666,12 +672,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         categoria: params.categoria.trim(),
         pesoBolsaKg: params.pesoBolsaKg,
       });
+
+      const tieneLoteInicial =
+        params.costoBolsaCompra != null &&
+        params.costoBolsaCompra > 0 &&
+        params.cantidadInicialBolsas != null &&
+        params.cantidadInicialBolsas > 0;
+
+      if (tieneLoteInicial) {
+        await api.createLote(token, params.idSucursal, {
+          idProducto: producto.idProducto,
+          unidadIngreso: 'BOLSA',
+          cantidad: params.cantidadInicialBolsas!,
+          precioCompraUnitario: params.costoBolsaCompra!,
+          esStockInicial: params.esStockInicial ?? true,
+        });
+      }
+
       const stockItem = await api.updatePrecios(token, params.idSucursal, producto.idProducto, {
         precioVentaBolsa: params.precioVentaBolsa,
         precioVentaKg: params.precioVentaKg,
         stockMinimoKg: params.stockMinimoKg,
       });
-      setStock((prev) => [...prev, stockItem]);
+      await refreshSucursalData(token, params.idSucursal);
       syncCatalogMetadata([stockItem]);
       return stockItem;
     }
@@ -817,10 +840,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   async function toggleActivoProducto(idSucursal: number, idProducto: number, activo: boolean) {
     if (!USE_MOCKS && token) {
-      if (activo) {
-        throw new Error('La reactivación de productos dados de baja no está habilitada en la API.');
-      }
-      const updated = await api.bajaProductoSucursal(token, idSucursal, idProducto, true);
+      const updated = activo
+        ? await api.reactivarProductoSucursal(token, idSucursal, idProducto)
+        : await api.bajaProductoSucursal(token, idSucursal, idProducto, true);
       setStock((prev) =>
         prev.map((s) =>
           s.idSucursal === idSucursal && s.idProducto === idProducto ? updated : s,

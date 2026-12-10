@@ -386,6 +386,54 @@ stockRouter.post('/:idSucursal/stock/:idProducto/baja', requireAuth, async (req,
   res.status(200).json(serializeStockItem(actualizado));
 });
 
+// CU-09: Reactivación de producto en sucursal
+stockRouter.post('/:idSucursal/stock/:idProducto/reactivar', requireAuth, async (req, res) => {
+  const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
+  const idProducto = positiveIdSchema.parse(req.params.idProducto);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
+
+  const actual = await prisma.stockSucursal.findFirst({
+    where: {
+      idSucursal,
+      idProducto,
+      producto: { idOrganizacion: auth.idOrganizacion },
+    },
+    select: { idProducto: true },
+  });
+
+  if (!actual) {
+    throw new HttpError(404, 'STOCK_NO_ENCONTRADO', 'El producto no está configurado en esta sucursal.');
+  }
+
+  const actualizado = await prisma.stockSucursal.update({
+    where: { idSucursal_idProducto: { idSucursal, idProducto } },
+    data: { activo: true },
+    include: {
+      producto: {
+        select: { nombre: true, marca: true, categoria: true, pesoBolsaKg: true },
+      },
+    },
+  });
+
+  const serialized = serializeStockItem(actualizado);
+  await publishDomainEvent({
+    topic: KAFKA_TOPICS.PRECIO_ACTUALIZADO,
+    idOrganizacion: auth.idOrganizacion,
+    idSucursal,
+    payload: {
+      accion: 'REACTIVADO',
+      idProducto,
+      precioVentaBolsa: serialized.precioVentaBolsa,
+      precioVentaKg: serialized.precioVentaKg,
+      promocionPorcentaje: serialized.promocionPorcentaje,
+      stockMinimoKg: serialized.stockMinimoKg,
+    },
+  });
+
+  res.status(200).json(serialized);
+});
+
 // CU-04: Ingreso de mercadería / stock inicial en transacción ACID
 stockRouter.post('/:idSucursal/lotes', requireAuth, async (req, res) => {
   const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
