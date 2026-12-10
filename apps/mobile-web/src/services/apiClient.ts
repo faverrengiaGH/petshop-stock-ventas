@@ -180,6 +180,11 @@ export const api = {
       token,
       body: { confirmado },
     }),
+  reactivarProductoSucursal: (token: string, idSucursal: number, idProducto: number) =>
+    apiFetch<StockSucursalItem>(`/sucursales/${idSucursal}/stock/${idProducto}/reactivar`, {
+      method: 'POST',
+      token,
+    }),
   createLote: (
     token: string,
     idSucursal: number,
