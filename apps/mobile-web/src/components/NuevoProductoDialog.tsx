@@ -99,7 +99,7 @@ export function NuevoProductoDialog({ visible, idSucursal, onDismiss, onCreated 
 }
 
 const styles = StyleSheet.create({
-  dialog: { backgroundColor: COLORS.surface, maxHeight: '85%' },
+  dialog: { backgroundColor: COLORS.surface, maxHeight: '85%', width: '92%', maxWidth: 520, alignSelf: 'center', borderRadius: 12 },
   dialogScroll: { paddingHorizontal: 0 },
   dialogContent: { padding: 16, gap: 10 },
   input: { backgroundColor: COLORS.surface },
