@@ -13,25 +13,60 @@ const periodoSchema = z
 
 const listGastosQuerySchema = z.object({
   periodo: periodoSchema.optional(),
+  anio: z
+    .string()
+    .regex(/^\d{4}$/, 'El año debe tener formato AAAA.')
+    .optional(),
 });
 
-const createGastoSchema = z.object({
-  descripcion: z.string().trim().min(1, 'La descripción es obligatoria.').max(150),
-  monto: z.number().positive('El monto debe ser mayor a cero.'),
-  periodo: periodoSchema,
+const createConceptoSchema = z.object({
+  nombre: z
+    .string()
+    .trim()
+    .min(2, 'El nombre del concepto debe tener al menos 2 caracteres.')
+    .max(80, 'El nombre del concepto no puede superar los 80 caracteres.'),
 });
+
+const createGastoSchema = z
+  .object({
+    idConcepto: z.number().int().positive('El concepto indicado no es válido.').optional(),
+    descripcion: z.string().trim().max(150).optional(),
+    monto: z.number().positive('El monto debe ser mayor a cero.'),
+    periodo: periodoSchema,
+  })
+  .refine(
+    (data) =>
+      data.idConcepto !== undefined || (data.descripcion !== undefined && data.descripcion.length > 0),
+    { message: 'Debés seleccionar un concepto de gasto o indicar una descripción.' },
+  );
 
 const updateGastoSchema = z
   .object({
+    idConcepto: z.number().int().positive('El concepto indicado no es válido.').nullable().optional(),
     descripcion: z.string().trim().min(1, 'La descripción no puede estar vacía.').max(150).optional(),
     monto: z.number().positive('El monto debe ser mayor a cero.').optional(),
     periodo: periodoSchema.optional(),
   })
   .refine(
     (data) =>
-      data.descripcion !== undefined || data.monto !== undefined || data.periodo !== undefined,
+      data.idConcepto !== undefined ||
+      data.descripcion !== undefined ||
+      data.monto !== undefined ||
+      data.periodo !== undefined,
     { message: 'Debés enviar al menos un campo para actualizar.' },
   );
+
+export const DEFAULT_CONCEPTOS_GASTO = [
+  'Alquiler',
+  'Energía eléctrica',
+  'Agua',
+  'Internet / Teléfono',
+  'Sueldos',
+  'Impuestos / Monotributo',
+  'Fletes / Envíos',
+  'Mantenimiento',
+  'Otros',
+] as const;
 
 const anotacionBodySchema = z.object({
   contenido: z
@@ -50,13 +85,17 @@ const createContactoSchema = z.object({
 function serializeGasto(g: {
   idGasto: number;
   idSucursal: number;
+  idConcepto: number | null;
   descripcion: string;
   monto: Prisma.Decimal;
   periodo: string;
+  concepto?: { nombre: string } | null;
 }) {
   return {
     idGasto: g.idGasto,
     idSucursal: g.idSucursal,
+    idConcepto: g.idConcepto,
+    conceptoNombre: g.concepto?.nombre ?? g.descripcion,
     descripcion: g.descripcion,
     monto: Number(g.monto),
     periodo: g.periodo,
@@ -95,21 +134,86 @@ function serializeContacto(c: {
   };
 }
 
+export const conceptosGastoRouter = Router();
+
+// Nomenclador de conceptos de gasto por organización
+conceptosGastoRouter.get('/', requireAuth, async (req, res) => {
+  const { idOrganizacion } = req.auth!;
+  let conceptos = await prisma.conceptoGasto.findMany({
+    where: { idOrganizacion, activo: true },
+    orderBy: { nombre: 'asc' },
+    select: { idConcepto: true, nombre: true },
+  });
+
+  if (conceptos.length === 0) {
+    await prisma.conceptoGasto.createMany({
+      data: DEFAULT_CONCEPTOS_GASTO.map((nombre) => ({ idOrganizacion, nombre })),
+      skipDuplicates: true,
+    });
+    conceptos = await prisma.conceptoGasto.findMany({
+      where: { idOrganizacion, activo: true },
+      orderBy: { nombre: 'asc' },
+      select: { idConcepto: true, nombre: true },
+    });
+  }
+
+  res.status(200).json(conceptos);
+});
+
+conceptosGastoRouter.post('/', requireAuth, async (req, res) => {
+  const { idOrganizacion } = req.auth!;
+  const { nombre } = createConceptoSchema.parse(req.body);
+
+  const existentes = await prisma.conceptoGasto.findMany({
+    where: { idOrganizacion },
+    select: { idConcepto: true, nombre: true, activo: true },
+  });
+  const duplicado = existentes.find((c) => c.nombre.toLowerCase() === nombre.toLowerCase());
+  if (duplicado) {
+    if (!duplicado.activo) {
+      const reactivado = await prisma.conceptoGasto.update({
+        where: { idConcepto: duplicado.idConcepto },
+        data: { activo: true },
+        select: { idConcepto: true, nombre: true },
+      });
+      res.status(201).json(reactivado);
+      return;
+    }
+    throw new HttpError(
+      409,
+      'CONCEPTO_DUPLICADO',
+      `Ya existe el concepto de gasto "${duplicado.nombre}".`,
+    );
+  }
+
+  const creado = await prisma.conceptoGasto.create({
+    data: { idOrganizacion, nombre },
+    select: { idConcepto: true, nombre: true },
+  });
+
+  res.status(201).json(creado);
+});
+
 export const operacionesRouter = Router();
 
 // --- GASTOS FIJOS (CU-11) ---
 
 operacionesRouter.get('/:idSucursal/gastos', requireAuth, async (req, res) => {
   const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
-  const { periodo } = listGastosQuerySchema.parse(req.query);
+  const { periodo, anio } = listGastosQuerySchema.parse(req.query);
   await assertSucursalAccess(req.auth!, idSucursal);
 
   const gastos = await prisma.gastoFijo.findMany({
     where: {
       idSucursal,
-      ...(periodo ? { periodo } : {}),
+      ...(periodo
+        ? { periodo }
+        : anio
+          ? { periodo: { startsWith: `${anio}-` } }
+          : {}),
     },
-    orderBy: { idGasto: 'desc' },
+    include: { concepto: { select: { nombre: true } } },
+    orderBy: [{ periodo: 'desc' }, { idGasto: 'desc' }],
   });
 
   res.status(200).json(gastos.map(serializeGasto));
@@ -117,25 +221,48 @@ operacionesRouter.get('/:idSucursal/gastos', requireAuth, async (req, res) => {
 
 operacionesRouter.post('/:idSucursal/gastos', requireAuth, async (req, res) => {
   const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
-  const { descripcion, monto, periodo } = createGastoSchema.parse(req.body);
-  await assertSucursalAccess(req.auth!, idSucursal);
+  const { idConcepto, descripcion, monto, periodo } = createGastoSchema.parse(req.body);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
+
+  let conceptoNombre: string | null = null;
+  if (idConcepto !== undefined) {
+    const concepto = await prisma.conceptoGasto.findFirst({
+      where: { idConcepto, idOrganizacion: auth.idOrganizacion, activo: true },
+      select: { idConcepto: true, nombre: true },
+    });
+    if (!concepto) {
+      throw new HttpError(
+        404,
+        'CONCEPTO_NO_ENCONTRADO',
+        'El concepto de gasto indicado no existe en tu organización.',
+      );
+    }
+    conceptoNombre = concepto.nombre;
+  }
+
+  const descFinal =
+    descripcion && descripcion.length > 0 ? descripcion : (conceptoNombre ?? 'Gasto fijo');
 
   const creado = await prisma.gastoFijo.create({
     data: {
       idSucursal,
-      descripcion,
+      idConcepto: idConcepto ?? null,
+      descripcion: descFinal,
       monto: new Prisma.Decimal(monto).toDecimalPlaces(2),
       periodo,
     },
+    include: { concepto: { select: { nombre: true } } },
   });
 
   const serialized = serializeGasto(creado);
   await publishDomainEvent({
     topic: KAFKA_TOPICS.GASTO_REGISTRADO,
-    idOrganizacion: req.auth!.idOrganizacion,
+    idOrganizacion: auth.idOrganizacion,
     idSucursal,
     payload: {
       idGasto: serialized.idGasto,
+      idConcepto: serialized.idConcepto,
       monto: serialized.monto,
       periodo: serialized.periodo,
     },
@@ -147,8 +274,9 @@ operacionesRouter.post('/:idSucursal/gastos', requireAuth, async (req, res) => {
 operacionesRouter.patch('/:idSucursal/gastos/:idGasto', requireAuth, async (req, res) => {
   const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
   const idGasto = positiveIdSchema.parse(req.params.idGasto);
-  const { descripcion, monto, periodo } = updateGastoSchema.parse(req.body);
-  await assertSucursalAccess(req.auth!, idSucursal);
+  const { idConcepto, descripcion, monto, periodo } = updateGastoSchema.parse(req.body);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
 
   const existente = await prisma.gastoFijo.findFirst({
     where: { idGasto, idSucursal },
@@ -158,13 +286,35 @@ operacionesRouter.patch('/:idSucursal/gastos/:idGasto', requireAuth, async (req,
     throw new HttpError(404, 'GASTO_NO_ENCONTRADO', 'El gasto fijo indicado no existe en esta sucursal.');
   }
 
+  let conceptoNombre: string | null = null;
+  if (idConcepto !== undefined && idConcepto !== null) {
+    const concepto = await prisma.conceptoGasto.findFirst({
+      where: { idConcepto, idOrganizacion: auth.idOrganizacion, activo: true },
+      select: { idConcepto: true, nombre: true },
+    });
+    if (!concepto) {
+      throw new HttpError(
+        404,
+        'CONCEPTO_NO_ENCONTRADO',
+        'El concepto de gasto indicado no existe en tu organización.',
+      );
+    }
+    conceptoNombre = concepto.nombre;
+  }
+
   const actualizado = await prisma.gastoFijo.update({
     where: { idGasto },
     data: {
-      ...(descripcion !== undefined ? { descripcion } : {}),
+      ...(idConcepto !== undefined ? { idConcepto } : {}),
+      ...(descripcion !== undefined
+        ? { descripcion }
+        : conceptoNombre != null
+          ? { descripcion: conceptoNombre }
+          : {}),
       ...(monto !== undefined ? { monto: new Prisma.Decimal(monto).toDecimalPlaces(2) } : {}),
       ...(periodo !== undefined ? { periodo } : {}),
     },
+    include: { concepto: { select: { nombre: true } } },
   });
 
   const serialized = serializeGasto(actualizado);

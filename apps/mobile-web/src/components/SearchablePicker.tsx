@@ -17,7 +17,7 @@ interface Props {
   placeholder?: string;
   allowCreate?: boolean;
   onSelect: (value: string) => void;
-  onCreateNew?: (newLabel: string) => string;
+  onCreateNew?: (newLabel: string) => string | Promise<string | void> | void;
 }
 
 export function SearchablePicker({
@@ -49,11 +49,13 @@ export function SearchablePicker({
     return q.length > 0 && options.some((o) => o.label.toLowerCase() === q);
   }, [options, query]);
 
-  function handleCreate() {
+  async function handleCreate() {
     const clean = query.trim();
     if (!clean || !onCreateNew) return;
-    const createdVal = onCreateNew(clean);
-    onSelect(createdVal);
+    const createdVal = await onCreateNew(clean);
+    if (typeof createdVal === 'string' && createdVal.length > 0) {
+      onSelect(createdVal);
+    }
     setQuery('');
     setOpen(false);
   }

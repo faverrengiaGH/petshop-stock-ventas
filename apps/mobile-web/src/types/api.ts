@@ -102,9 +102,16 @@ export interface AjusteStock {
   fechaHora: string;
 }
 
+export interface ConceptoGasto {
+  idConcepto: number;
+  nombre: string;
+}
+
 export interface GastoFijo {
   idGasto: number;
   idSucursal: number;
+  idConcepto?: number | null;
+  conceptoNombre?: string;
   descripcion: string;
   monto: number;
   periodo: string; // AAAA-MM

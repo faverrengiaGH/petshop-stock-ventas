@@ -34,10 +34,11 @@ model Organizacion {
   activa         Boolean  @default(true)
   fechaCreacion  DateTime @default(now()) @map("fecha_creacion")
 
-  sucursales Sucursal[]
-  usuarios   Usuario[]
-  productos  Producto[]
-  alertas    Alerta[]
+  sucursales     Sucursal[]
+  usuarios       Usuario[]
+  productos      Producto[]
+  alertas        Alerta[]
+  conceptosGasto ConceptoGasto[]
 
   @@map("ORGANIZACION")
 }
@@ -226,16 +227,33 @@ model AjusteStock {
   @@map("AJUSTE_STOCK")
 }
 
+model ConceptoGasto {
+  idConcepto     Int     @id @default(autoincrement()) @map("id_concepto")
+  idOrganizacion Int     @map("id_organizacion")
+  nombre         String  @db.VarChar(80)
+  activo         Boolean @default(true)
+
+  organizacion Organizacion @relation(fields: [idOrganizacion], references: [idOrganizacion])
+  gastosFijos  GastoFijo[]
+
+  @@unique([idOrganizacion, nombre])
+  @@index([idOrganizacion])
+  @@map("CONCEPTO_GASTO")
+}
+
 model GastoFijo {
   idGasto     Int     @id @default(autoincrement()) @map("id_gasto")
   idSucursal  Int     @map("id_sucursal")
+  idConcepto  Int?    @map("id_concepto")
   descripcion String  @db.VarChar(150)
   monto       Decimal @db.Decimal(10, 2)
   periodo     String  @db.Char(7)
 
-  sucursal Sucursal @relation(fields: [idSucursal], references: [idSucursal])
+  sucursal Sucursal       @relation(fields: [idSucursal], references: [idSucursal])
+  concepto ConceptoGasto? @relation(fields: [idConcepto], references: [idConcepto])
 
   @@index([idSucursal, periodo])
+  @@index([idConcepto])
   @@map("GASTO_FIJO")
 }
 
