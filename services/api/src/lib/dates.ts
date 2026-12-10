@@ -34,3 +34,20 @@ export function getPreviousPeriodo(periodo: string): string {
   if (month === 1) return `${year - 1}-12`;
   return `${year}-${String(month - 1).padStart(2, '0')}`;
 }
+
+export function getPeriodosInRange(desdeYmd: string, hastaYmd: string): string[] {
+  const [y1, m1] = desdeYmd.slice(0, 7).split('-').map(Number);
+  const [y2, m2] = hastaYmd.slice(0, 7).split('-').map(Number);
+  const out: string[] = [];
+  let y = y1!;
+  let m = m1!;
+  while (y < y2! || (y === y2! && m <= m2!)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}

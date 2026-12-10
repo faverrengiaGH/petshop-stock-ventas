@@ -50,10 +50,23 @@ function ActionGridTile({ label, icon, onPress, highlighted = false }: GridTileP
 
 export default function InicioScreen() {
   const { usuario } = useAuth();
-  const { anotaciones } = useStore();
+  const { anotaciones, stock } = useStore();
   const { isWideScreen, isLargeFont } = useDeviceFontScale();
   const insets = useSafeAreaInsets();
   const idSucursal = usuario?.idSucursal ?? 1;
+
+  const avisosBajoStock = useMemo(
+    () =>
+      stock
+        .filter(
+          (s) =>
+            s.idSucursal === idSucursal &&
+            s.activo &&
+            (s.estadoStock === 'BAJO' || s.estadoStock === 'AGOTADO'),
+        )
+        .sort((a, b) => a.cantidadDisponibleKg - b.cantidadDisponibleKg),
+    [stock, idSucursal],
+  );
 
   const notas = useMemo(
     () =>
@@ -84,7 +97,8 @@ export default function InicioScreen() {
         <Card mode="outlined" style={styles.notesCard}>
           <View style={styles.notesHeader}>
             <Text variant="titleMedium" style={styles.title}>
-              Anotaciones ({notas.length})
+              Anotaciones ({notas.length}
+              {avisosBajoStock.length > 0 ? ` · ${avisosBajoStock.length} stock bajo` : ''})
             </Text>
             <Button compact onPress={() => router.push('/(encargado)/anotaciones')}>
               Editar
@@ -96,7 +110,52 @@ export default function InicioScreen() {
             contentContainerStyle={styles.notesContent}
             nestedScrollEnabled
           >
-            {notas.length === 0 ? (
+            {avisosBajoStock.length > 0 ? (
+              <View style={styles.lowStockSection}>
+                {avisosBajoStock.map((p) => {
+                  const agotado = p.estadoStock === 'AGOTADO';
+                  return (
+                    <View
+                      key={`low-${p.idProducto}`}
+                      style={[styles.lowStockRow, agotado && styles.lowStockRowErr]}
+                    >
+                      <MaterialCommunityIcons
+                        name={agotado ? 'alert-circle-outline' : 'alert-outline'}
+                        size={18}
+                        color={agotado ? COLORS.errText : COLORS.warnText}
+                      />
+                      <View style={styles.lowStockInfo}>
+                        <Text
+                          variant="bodyMedium"
+                          style={[
+                            styles.lowStockTitle,
+                            { color: agotado ? COLORS.errText : COLORS.warnText },
+                          ]}
+                        >
+                          {agotado ? 'Sin stock' : 'Stock bajo'}: {p.nombre} ({p.pesoBolsaKg} kg)
+                        </Text>
+                        <Text variant="bodySmall" style={styles.muted}>
+                          Quedan {p.cantidadDisponibleKg.toFixed(1)} kg (mín. {p.stockMinimoKg} kg) ·
+                          Se quita al reponer
+                        </Text>
+                      </View>
+                      <Button
+                        compact
+                        mode="outlined"
+                        onPress={() => router.push('/(encargado)/ingresar-lote')}
+                        textColor={agotado ? COLORS.errText : COLORS.warnText}
+                        style={styles.reponerBtn}
+                      >
+                        Reponer
+                      </Button>
+                    </View>
+                  );
+                })}
+                {notas.length > 0 ? <Divider style={styles.divider} /> : null}
+              </View>
+            ) : null}
+
+            {notas.length === 0 && avisosBajoStock.length === 0 ? (
               <Text variant="bodyMedium" style={styles.muted}>
                 Sin anotaciones pendientes en esta sucursal.
               </Text>
@@ -322,5 +381,32 @@ const styles = StyleSheet.create({
   },
   noteText: {
     color: COLORS.text,
+  },
+  lowStockSection: {
+    gap: 8,
+  },
+  lowStockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.warnBg,
+    borderColor: COLORS.warnText,
+    borderWidth: 1,
+    borderRadius: 6,
+    padding: 8,
+  },
+  lowStockRowErr: {
+    backgroundColor: COLORS.errBg,
+    borderColor: COLORS.errText,
+  },
+  lowStockInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  lowStockTitle: {
+    fontWeight: '700',
+  },
+  reponerBtn: {
+    borderColor: COLORS.borderStrong,
   },
 });

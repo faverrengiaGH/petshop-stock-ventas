@@ -244,6 +244,7 @@ describe('Reportes Mensuales (CU-07) y Consolidados (CU-14/20/21/22)', () => {
     await prisma.detalleVenta.deleteMany({ where: { idVenta: { in: ventas.map((v) => v.idVenta) } } });
     await prisma.venta.deleteMany({ where: { idSucursal: { in: sucIds } } });
     await prisma.ajusteStock.deleteMany({ where: { idSucursal: { in: sucIds } } });
+    await prisma.alerta.deleteMany({ where: { idOrganizacion: orgId } });
     await prisma.gastoFijo.deleteMany({ where: { idSucursal: { in: sucIds } } });
     await prisma.lote.deleteMany({ where: { idSucursal: { in: sucIds } } });
     await prisma.producto.deleteMany({ where: { idOrganizacion: orgId } });
@@ -364,5 +365,81 @@ describe('Reportes Mensuales (CU-07) y Consolidados (CU-14/20/21/22)', () => {
     } finally {
       await prisma.venta.delete({ where: { idVenta: ventaNocturna.idVenta } });
     }
+  });
+
+  it('soporta rango de fechas ?desde=&hasta=, márgenes automáticos, filtro ?idSucursal= y GET /sucursales/:id/alertas', async () => {
+    // Rango 2026-11-01..2026-12-09 en Suc 1: ventas 20000 + 30000 = 50000; FIFO 10000 + 20000 = 30000 -> bruto 20000 (40%), merma 1000, gastos 5000+4000 = 9000 -> neto 10000 (20%)
+    const rangeRes = await fetch(
+      `${baseUrl}/sucursales/${suc1Id}/reportes/mensual?desde=2026-11-01&hasta=2026-12-09`,
+      { headers: { Authorization: `Bearer ${enc1Token}` } },
+    );
+    assert.equal(rangeRes.status, 200);
+    const rangeBody = (await rangeRes.json()) as {
+      desde: string;
+      hasta: string;
+      totalFacturado: number;
+      costoFifoTotal: number;
+      gananciaBrutaFifo: number;
+      margenBrutoPorcentaje: number;
+      totalGastosFijos: number;
+      gastosPorConcepto: { concepto: string; monto: number }[];
+      rentabilidadNeta: number;
+      margenNetoPorcentaje: number;
+      comparativoMesAnterior: unknown;
+    };
+    assert.equal(rangeBody.desde, '2026-11-01');
+    assert.equal(rangeBody.hasta, '2026-12-09');
+    assert.equal(rangeBody.totalFacturado, 50000);
+    assert.equal(rangeBody.costoFifoTotal, 30000);
+    assert.equal(rangeBody.gananciaBrutaFifo, 20000);
+    assert.equal(rangeBody.margenBrutoPorcentaje, 40);
+    assert.equal(rangeBody.totalGastosFijos, 9000);
+    assert.equal(rangeBody.rentabilidadNeta, 10000);
+    assert.equal(rangeBody.margenNetoPorcentaje, 20);
+    assert.equal(rangeBody.comparativoMesAnterior, null);
+    assert.equal(rangeBody.gastosPorConcepto.length, 2);
+
+    // Consolidado filtrado por una sola sucursal (?idSucursal=suc2Id)
+    const filteredAdmin = await fetch(
+      `${baseUrl}/admin/reportes/consolidado?periodo=2026-12&idSucursal=${suc2Id}`,
+      { headers: { Authorization: `Bearer ${adminToken}` } },
+    );
+    assert.equal(filteredAdmin.status, 200);
+    const filteredBody = (await filteredAdmin.json()) as {
+      ventasPorSucursal: { idSucursal: number }[];
+      totalVentas: number;
+      costoFifoTotal: number;
+      gananciaBrutaTotal: number;
+      rentabilidadNetaTotal: number;
+    };
+    assert.equal(filteredBody.ventasPorSucursal.length, 1);
+    assert.equal(filteredBody.ventasPorSucursal[0]?.idSucursal, suc2Id);
+    assert.equal(filteredBody.totalVentas, 12000);
+    assert.equal(filteredBody.costoFifoTotal, 10000);
+    assert.equal(filteredBody.gananciaBrutaTotal, 2000);
+    assert.equal(filteredBody.rentabilidadNetaTotal, -3000);
+
+    // Alertas por sucursal para Encargado (propia 200, ajena 403)
+    await prisma.alerta.create({
+      data: {
+        idOrganizacion: orgId,
+        idSucursal: suc1Id,
+        tipo: 'STOCK_BAJO',
+        claveUnica: `REP_TEST_${RUN}`,
+        mensaje: 'Stock bajo de prueba',
+        resuelta: false,
+      },
+    });
+    const ownAlerts = await fetch(`${baseUrl}/sucursales/${suc1Id}/alertas?resuelta=false`, {
+      headers: { Authorization: `Bearer ${enc1Token}` },
+    });
+    assert.equal(ownAlerts.status, 200);
+    const alertList = (await ownAlerts.json()) as { id: string }[];
+    assert.ok(alertList.some((a) => a.id === `REP_TEST_${RUN}`));
+
+    const otherAlerts = await fetch(`${baseUrl}/sucursales/${suc2Id}/alertas?resuelta=false`, {
+      headers: { Authorization: `Bearer ${enc1Token}` },
+    });
+    assert.equal(otherAlerts.status, 403);
   });
 });

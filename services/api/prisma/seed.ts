@@ -186,6 +186,42 @@ async function main() {
       stockMinimoKg: 20,
       lotes: [{ ingresada: 60, restante: 60, costoKg: 2100, inicial: true, fecha: '2026-12-01' }],
     },
+    {
+      idSucursal: norte.idSucursal,
+      idUsuario: encNorteId,
+      producto: 'Pro Plan Cachorro',
+      precioVentaBolsa: 73000,
+      precioVentaKg: 5200,
+      stockMinimoKg: 15,
+      lotes: [{ ingresada: 30, restante: 22, costoKg: 3450, inicial: true, fecha: '2026-12-01' }],
+    },
+    {
+      idSucursal: norte.idSucursal,
+      idUsuario: encNorteId,
+      producto: 'Cat Chow Adulto Pescado',
+      precioVentaBolsa: 32500,
+      precioVentaKg: 4350,
+      stockMinimoKg: 8,
+      lotes: [{ ingresada: 24, restante: 16, costoKg: 2950, inicial: true, fecha: '2026-12-01' }],
+    },
+    {
+      idSucursal: norte.idSucursal,
+      idUsuario: encNorteId,
+      producto: 'Royal Canin Mini Adulto',
+      precioVentaBolsa: 53000,
+      precioVentaKg: 7300,
+      stockMinimoKg: 10,
+      lotes: [{ ingresada: 15, restante: 6, costoKg: 4950, inicial: true, fecha: '2026-12-01' }],
+    },
+    {
+      idSucursal: norte.idSucursal,
+      idUsuario: encNorteId,
+      producto: 'Sabrositos Mix Carne y Pollo',
+      precioVentaBolsa: 36500,
+      precioVentaKg: 2000,
+      stockMinimoKg: 20,
+      lotes: [{ ingresada: 40, restante: 30, costoKg: 1320, inicial: true, fecha: '2026-12-01' }],
+    },
     // 17 productos adicionales en Sucursal Centro para pruebas de navegación
     {
       idSucursal: centro.idSucursal,
@@ -391,8 +427,260 @@ async function main() {
     });
   }
 
+  // Nomenclador estándar de conceptos de gasto (idempotente)
+  const conceptosBase = [
+    'Alquiler',
+    'Energía eléctrica',
+    'Agua',
+    'Internet / Teléfono',
+    'Sueldos',
+    'Impuestos / Monotributo',
+    'Fletes / Envíos',
+    'Mantenimiento',
+    'Otros',
+  ];
+  await prisma.conceptoGasto.createMany({
+    data: conceptosBase.map((nombre) => ({ idOrganizacion: org.idOrganizacion, nombre })),
+    skipDuplicates: true,
+  });
+  const conceptosRows = await prisma.conceptoGasto.findMany({
+    where: { idOrganizacion: org.idOrganizacion },
+  });
+  const conceptoByName = new Map(conceptosRows.map((c) => [c.nombre, c.idConcepto]));
+
+  // Ventas históricas (2026-11 y 2026-12) con CONSUMO_LOTE FIFO para reportes y estadísticas
+  async function seedVentasSucursal(
+    idSucursal: number,
+    idUsuario: number,
+    plan: {
+      fecha: string;
+      producto: string;
+      formato: 'BOLSA' | 'KG';
+      cantidad: number;
+      kg: number;
+      precioAplicado: number;
+      descuento: number;
+    }[],
+  ) {
+    let count = 0;
+    for (const v of plan) {
+      const fechaDate = new Date(v.fecha);
+      const alreadyExists = await prisma.venta.findFirst({
+        where: { idSucursal, fechaHora: fechaDate },
+        select: { idVenta: true },
+      });
+      if (alreadyExists) continue;
+
+      const idProducto = prodByName.get(v.producto);
+      if (!idProducto) continue;
+      const lote = await prisma.lote.findFirst({
+        where: { idSucursal, idProducto },
+        orderBy: [{ fechaIngreso: 'asc' }, { idLote: 'asc' }],
+      });
+      if (!lote) continue;
+
+      const subtotal = new Prisma.Decimal(v.precioAplicado).mul(v.cantidad).toDecimalPlaces(2);
+      const venta = await prisma.venta.create({
+        data: {
+          idSucursal,
+          idUsuario,
+          fechaHora: fechaDate,
+          total: subtotal,
+        },
+      });
+      const det = await prisma.detalleVenta.create({
+        data: {
+          idVenta: venta.idVenta,
+          idProducto,
+          formato: v.formato,
+          cantidad: new Prisma.Decimal(v.cantidad).toDecimalPlaces(3),
+          kgDescontados: new Prisma.Decimal(v.kg).toDecimalPlaces(3),
+          precioAplicado: new Prisma.Decimal(v.precioAplicado).toDecimalPlaces(2),
+          descuentoPromocion: new Prisma.Decimal(v.descuento).toDecimalPlaces(2),
+          subtotal,
+        },
+      });
+      await prisma.consumoLote.create({
+        data: {
+          idDetalle: det.idDetalle,
+          idLote: lote.idLote,
+          cantidadConsumidaKg: new Prisma.Decimal(v.kg).toDecimalPlaces(3),
+          costoUnitarioKg: lote.precioCompraKg,
+        },
+      });
+      count += 1;
+    }
+    return count;
+  }
+
+  const ventasCentroCreadas = await seedVentasSucursal(centro.idSucursal, encCentroId, [
+    { fecha: '2026-11-06T14:20:00-03:00', producto: 'Dog Chow Adulto', formato: 'BOLSA', cantidad: 4, kg: 80, precioAplicado: 58000, descuento: 8000 },
+    { fecha: '2026-11-14T11:15:00-03:00', producto: 'Pro Plan Cachorro', formato: 'BOLSA', cantidad: 3, kg: 45, precioAplicado: 71000, descuento: 3000 },
+    { fecha: '2026-11-23T18:05:00-03:00', producto: 'Royal Canin Maxi Adulto', formato: 'BOLSA', cantidad: 3, kg: 45, precioAplicado: 89000, descuento: 0 },
+    { fecha: '2026-11-28T16:40:00-03:00', producto: 'Cat Chow Adulto Pescado', formato: 'KG', cantidad: 12, kg: 12, precioAplicado: 4300, descuento: 0 },
+    { fecha: '2026-12-02T10:30:00-03:00', producto: 'Dog Chow Adulto', formato: 'BOLSA', cantidad: 5, kg: 100, precioAplicado: 60000, descuento: 0 },
+    { fecha: '2026-12-04T15:10:00-03:00', producto: 'Pro Plan Cachorro', formato: 'KG', cantidad: 10, kg: 10, precioAplicado: 5000, descuento: 1000 },
+    { fecha: '2026-12-06T12:45:00-03:00', producto: 'Royal Canin Urinary', formato: 'BOLSA', cantidad: 6, kg: 18, precioAplicado: 38500, descuento: 0 },
+    { fecha: '2026-12-08T17:25:00-03:00', producto: 'Excellent Adulto Raza Mediana', formato: 'BOLSA', cantidad: 4, kg: 80, precioAplicado: 68000, descuento: 0 },
+    { fecha: '2026-12-09T11:50:00-03:00', producto: 'Sieger Criadores Adulto', formato: 'BOLSA', cantidad: 3, kg: 60, precioAplicado: 64000, descuento: 0 },
+  ]);
+
+  const ventasNorteCreadas = await seedVentasSucursal(norte.idSucursal, encNorteId, [
+    { fecha: '2026-11-09T10:15:00-03:00', producto: 'Dog Chow Adulto', formato: 'BOLSA', cantidad: 3, kg: 60, precioAplicado: 60000, descuento: 3000 },
+    { fecha: '2026-11-19T16:30:00-03:00', producto: 'Pro Plan Cachorro', formato: 'BOLSA', cantidad: 2, kg: 30, precioAplicado: 73000, descuento: 0 },
+    { fecha: '2026-11-26T12:00:00-03:00', producto: 'Sabrositos Mix Carne y Pollo', formato: 'BOLSA', cantidad: 4, kg: 80, precioAplicado: 36500, descuento: 0 },
+    { fecha: '2026-12-03T11:20:00-03:00', producto: 'Dog Chow Adulto', formato: 'BOLSA', cantidad: 4, kg: 80, precioAplicado: 61000, descuento: 0 },
+    { fecha: '2026-12-05T17:40:00-03:00', producto: 'Royal Canin Mini Adulto', formato: 'BOLSA', cantidad: 3, kg: 22.5, precioAplicado: 53000, descuento: 0 },
+    { fecha: '2026-12-08T14:05:00-03:00', producto: 'Cat Chow Adulto Pescado', formato: 'KG', cantidad: 14, kg: 14, precioAplicado: 4350, descuento: 0 },
+  ]);
+
+  // Gastos fijos nomenclados (2026-11 y 2026-12)
+  async function seedGastosSucursal(
+    idSucursal: number,
+    items: { concepto: string; descripcion: string; monto: number; periodo: string }[],
+  ) {
+    const existing = await prisma.gastoFijo.count({ where: { idSucursal } });
+    if (existing > 0) return 0;
+    for (const g of items) {
+      await prisma.gastoFijo.create({
+        data: {
+          idSucursal,
+          idConcepto: conceptoByName.get(g.concepto) ?? null,
+          descripcion: g.descripcion,
+          monto: new Prisma.Decimal(g.monto).toDecimalPlaces(2),
+          periodo: g.periodo,
+        },
+      });
+    }
+    return items.length;
+  }
+
+  const gastosCentroCreados = await seedGastosSucursal(centro.idSucursal, [
+    { concepto: 'Alquiler', descripcion: 'Alquiler local Sucursal Centro', monto: 180000, periodo: '2026-11' },
+    { concepto: 'Energía eléctrica', descripcion: 'Factura EPE noviembre', monto: 42000, periodo: '2026-11' },
+    { concepto: 'Internet / Teléfono', descripcion: 'Fibra óptica + POS', monto: 22000, periodo: '2026-11' },
+    { concepto: 'Impuestos / Monotributo', descripcion: 'Monotributo y tasa municipal', monto: 38000, periodo: '2026-11' },
+    { concepto: 'Alquiler', descripcion: 'Alquiler local Sucursal Centro', monto: 180000, periodo: '2026-12' },
+    { concepto: 'Energía eléctrica', descripcion: 'Factura EPE diciembre', monto: 48500, periodo: '2026-12' },
+    { concepto: 'Internet / Teléfono', descripcion: 'Fibra óptica + POS', monto: 22000, periodo: '2026-12' },
+    { concepto: 'Fletes / Envíos', descripcion: 'Reparto distribuidora Purina', monto: 31000, periodo: '2026-12' },
+    { concepto: 'Impuestos / Monotributo', descripcion: 'Monotributo y tasa municipal', monto: 38000, periodo: '2026-12' },
+  ]);
+
+  const gastosNorteCreados = await seedGastosSucursal(norte.idSucursal, [
+    { concepto: 'Alquiler', descripcion: 'Alquiler sucursal Norte', monto: 145000, periodo: '2026-11' },
+    { concepto: 'Energía eléctrica', descripcion: 'Factura EPE noviembre', monto: 34000, periodo: '2026-11' },
+    { concepto: 'Alquiler', descripcion: 'Alquiler sucursal Norte', monto: 145000, periodo: '2026-12' },
+    { concepto: 'Energía eléctrica', descripcion: 'Factura EPE diciembre', monto: 36500, periodo: '2026-12' },
+    { concepto: 'Fletes / Envíos', descripcion: 'Flete semanal depósito Norte', monto: 19500, periodo: '2026-12' },
+  ]);
+
+  // Auditorías y cierres de bolsa de muestra
+  if ((await prisma.ajusteStock.count({ where: { idSucursal: centro.idSucursal } })) === 0) {
+    const dogChowId = prodByName.get('Dog Chow Adulto')!;
+    const loteDog = await prisma.lote.findFirst({
+      where: { idSucursal: centro.idSucursal, idProducto: dogChowId },
+      orderBy: [{ fechaIngreso: 'asc' }, { idLote: 'asc' }],
+    });
+    if (loteDog) {
+      await prisma.ajusteStock.createMany({
+        data: [
+          {
+            idSucursal: centro.idSucursal,
+            idProducto: dogChowId,
+            idLote: loteDog.idLote,
+            idUsuario: encCentroId,
+            tipo: 'MERMA_CIERRE_BOLSA',
+            cantidadKg: new Prisma.Decimal(0.35),
+            stockVirtualKg: new Prisma.Decimal(46.35),
+            stockFisicoKg: new Prisma.Decimal(46.0),
+            diferenciaKg: new Prisma.Decimal(-0.35),
+            motivo: 'Bolsa vacía con resto de polvo al finalizar venta suelta',
+            fechaHora: new Date('2026-12-05T19:10:00-03:00'),
+          },
+          {
+            idSucursal: centro.idSucursal,
+            idProducto: dogChowId,
+            idLote: loteDog.idLote,
+            idUsuario: encCentroId,
+            tipo: 'AUDITORIA_INVENTARIO',
+            cantidadKg: new Prisma.Decimal(0.5),
+            stockVirtualKg: new Prisma.Decimal(46.0),
+            stockFisicoKg: new Prisma.Decimal(45.5),
+            diferenciaKg: new Prisma.Decimal(-0.5),
+            motivo: 'Recuento físico semanal depósito',
+            fechaHora: new Date('2026-12-08T09:30:00-03:00'),
+          },
+        ],
+      });
+    }
+  }
+
+  // Anotaciones y contactos iniciales en Sucursal Centro
+  if ((await prisma.anotacion.count({ where: { idSucursal: centro.idSucursal } })) === 0) {
+    await prisma.anotacion.createMany({
+      data: [
+        {
+          idSucursal: centro.idSucursal,
+          idUsuario: encCentroId,
+          contenido: 'Llamar a Distribuidora Sur el martes temprano para pedir Pro Plan Cachorro.',
+        },
+        {
+          idSucursal: centro.idSucursal,
+          idUsuario: encCentroId,
+          contenido: 'Revisar balanza del mostrador principal antes del cierre del viernes.',
+        },
+      ],
+    });
+  }
+  if ((await prisma.contactoSucursal.count({ where: { idSucursal: centro.idSucursal } })) === 0) {
+    await prisma.contactoSucursal.createMany({
+      data: [
+        {
+          idSucursal: centro.idSucursal,
+          nombre: 'Distribuidora Sur (Juan)',
+          telefono: '342-555-0142',
+          detalle: 'Pedidos Purina y Royal Canin los martes',
+        },
+        {
+          idSucursal: centro.idSucursal,
+          nombre: 'Flete Express',
+          telefono: '342-555-0199',
+          detalle: 'Entregas en el día',
+        },
+      ],
+    });
+  }
+
+  // Alertas activas de bajo stock consistentes con el inventario sembrado
+  const lowStockRows = await prisma.stockSucursal.findMany({
+    where: {
+      idSucursal: { in: [centro.idSucursal, norte.idSucursal] },
+      activo: true,
+    },
+    include: { producto: { select: { nombre: true } } },
+  });
+  for (const s of lowStockRows) {
+    if (s.cantidadDisponibleKg.lte(s.stockMinimoKg)) {
+      const claveUnica = `STOCK_BAJO:${s.idSucursal}:${s.idProducto}`;
+      await prisma.alerta.upsert({
+        where: { claveUnica },
+        create: {
+          idOrganizacion: org.idOrganizacion,
+          idSucursal: s.idSucursal,
+          idProducto: s.idProducto,
+          tipo: 'STOCK_BAJO',
+          claveUnica,
+          mensaje: `${s.producto.nombre} tiene ${Number(s.cantidadDisponibleKg)} kg disponibles (mínimo ${Number(s.stockMinimoKg)} kg).`,
+          resuelta: false,
+        },
+        update: {},
+      });
+    }
+  }
+
   console.log(
-    `Seed completado: org="${org.nombre}" (#${org.idOrganizacion}), sucursales=[#${centro.idSucursal}, #${norte.idSucursal}], usuarios=${users.length}, productos=${catalogSeed.length}, lotesNuevos=${lotesCreados}`,
+    `Seed completado: org="${org.nombre}" (#${org.idOrganizacion}), sucursales=[#${centro.idSucursal}, #${norte.idSucursal}], usuarios=${users.length}, productos=${catalogSeed.length}, lotesNuevos=${lotesCreados}, ventasNuevas=${ventasCentroCreadas + ventasNorteCreadas}, gastosNuevos=${gastosCentroCreados + gastosNorteCreados}`,
   );
 }
 

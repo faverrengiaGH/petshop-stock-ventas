@@ -336,12 +336,43 @@ export const api = {
     }),
 
   // Reportes y Alertas
-  getReporteMensual: (token: string, idSucursal: number, periodo: string) =>
-    apiFetch<ReporteMensual>(`/sucursales/${idSucursal}/reportes/mensual?periodo=${periodo}`, {
+  getReporteMensual: (
+    token: string,
+    idSucursal: number,
+    params: string | { periodo?: string; desde?: string; hasta?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (typeof params === 'string') {
+      qs.set('periodo', params);
+    } else {
+      if (params.periodo) qs.set('periodo', params.periodo);
+      if (params.desde) qs.set('desde', params.desde);
+      if (params.hasta) qs.set('hasta', params.hasta);
+    }
+    return apiFetch<ReporteMensual>(
+      `/sucursales/${idSucursal}/reportes/mensual?${qs.toString()}`,
+      { token },
+    );
+  },
+  getReporteConsolidado: (
+    token: string,
+    params: string | { periodo?: string; desde?: string; hasta?: string; idSucursal?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    if (typeof params === 'string') {
+      qs.set('periodo', params);
+    } else {
+      if (params.periodo) qs.set('periodo', params.periodo);
+      if (params.desde) qs.set('desde', params.desde);
+      if (params.hasta) qs.set('hasta', params.hasta);
+      if (params.idSucursal) qs.set('idSucursal', String(params.idSucursal));
+    }
+    return apiFetch<ReporteConsolidado>(`/admin/reportes/consolidado?${qs.toString()}`, {
       token,
-    }),
-  getReporteConsolidado: (token: string, periodo: string) =>
-    apiFetch<ReporteConsolidado>(`/admin/reportes/consolidado?periodo=${periodo}`, { token }),
+    });
+  },
   listAlertas: (token: string) =>
     apiFetch<AlertaActiva[]>('/admin/alertas?resuelta=false', { token }),
+  listAlertasSucursal: (token: string, idSucursal: number) =>
+    apiFetch<AlertaActiva[]>(`/sucursales/${idSucursal}/alertas?resuelta=false`, { token }),
 };
