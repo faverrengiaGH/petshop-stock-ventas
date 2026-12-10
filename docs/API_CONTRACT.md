@@ -176,10 +176,12 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 
 ---
 
-## 6. Gastos Fijos y Anotaciones (`CU-10`, `CU-11`, `CU-15`)
-- `GET /sucursales/:idSucursal/gastos?periodo=AAAA-MM`
-- `POST /sucursales/:idSucursal/gastos` → `{ "descripcion": string, "monto": number, "periodo": "AAAA-MM" }` → `201` (publica `gasto.registrado`).
-- `PATCH /sucursales/:idSucursal/gastos/:idGasto` → `{ "descripcion"?: string, "monto"?: number, "periodo"?: "AAAA-MM" }`.
+## 6. Gastos Fijos Nomenclados y Anotaciones (`CU-10`, `CU-11`, `CU-15`)
+- `GET /conceptos-gasto` → lista nomenclador de conceptos de gasto de la organización (precarga conceptos estándar como Alquiler, Energía eléctrica, Agua, Internet / Teléfono, Sueldos, Impuestos / Monotributo, Fletes / Envíos, Mantenimiento, Otros).
+- `POST /conceptos-gasto` → `{ "nombre": string }` → `201` (sin duplicados por mayúsculas/minúsculas dentro de la organización; `409 CONCEPTO_DUPLICADO` si ya existe).
+- `GET /sucursales/:idSucursal/gastos?periodo=AAAA-MM&anio=AAAA` → devuelve `idGasto`, `idSucursal`, `idConcepto`, `conceptoNombre`, `descripcion`, `monto`, `periodo`.
+- `POST /sucursales/:idSucursal/gastos` → `{ "idConcepto"?: number, "descripcion"?: string, "monto": number, "periodo": "AAAA-MM" }` → `201` (publica `gasto.registrado`). Si se indica `idConcepto`, valida pertenencia a la organización.
+- `PATCH /sucursales/:idSucursal/gastos/:idGasto` → `{ "idConcepto"?: number | null, "descripcion"?: string, "monto"?: number, "periodo"?: "AAAA-MM" }`.
 - `DELETE /sucursales/:idSucursal/gastos/:idGasto` → `204`.
 - `GET /sucursales/:idSucursal/anotaciones` (`CU-15`, orden descendente).
 - `POST /sucursales/:idSucursal/anotaciones` (`CU-10`) → `{ "contenido": string }`.
