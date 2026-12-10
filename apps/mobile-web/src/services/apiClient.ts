@@ -205,21 +205,44 @@ export const api = {
   getValorizacion: (token: string, idSucursal: number) =>
     apiFetch<ValorizacionProducto[]>(`/sucursales/${idSucursal}/valorizacion`, { token }),
 
-  // Ajustes / Remanente bolsa
+  // Ajustes / Remanente bolsa / Auditoría de stock
   getRemanenteBolsa: (token: string, idSucursal: number, idProducto: number) =>
     apiFetch<RemanenteBolsaResponse>(
       `/sucursales/${idSucursal}/stock/${idProducto}/remanente-bolsa`,
       { token },
     ),
+  listAjustes: (
+    token: string,
+    idSucursal: number,
+    params?: { tipo?: string; idProducto?: number; desde?: string; hasta?: string; limit?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.tipo) qs.set('tipo', params.tipo);
+    if (params?.idProducto) qs.set('idProducto', String(params.idProducto));
+    if (params?.desde) qs.set('desde', params.desde);
+    if (params?.hasta) qs.set('hasta', params.hasta);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<AjusteStock[]>(`/sucursales/${idSucursal}/ajustes${suffix}`, { token });
+  },
   createAjuste: (
     token: string,
     idSucursal: number,
-    body: {
-      idProducto: number;
-      tipo: 'MERMA_CIERRE_BOLSA' | 'AJUSTE_MANUAL';
-      cantidadKg: number;
-      motivo: string;
-    },
+    body:
+      | {
+          idProducto: number;
+          tipo: 'MERMA_CIERRE_BOLSA' | 'AJUSTE_MANUAL';
+          cantidadKg: number;
+          motivo: string;
+          idLote?: number;
+        }
+      | {
+          idProducto: number;
+          tipo: 'AUDITORIA_INVENTARIO';
+          stockFisicoKg: number;
+          motivo: string;
+          idLote?: number;
+        },
   ) => apiFetch<AjusteStock>(`/sucursales/${idSucursal}/ajustes`, { method: 'POST', token, body }),
 
   // Ventas

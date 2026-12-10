@@ -270,6 +270,14 @@ export default function ProductoDetalleScreen() {
           <Card.Content style={styles.content}>
             <Button
               mode="outlined"
+              icon="clipboard-check-outline"
+              onPress={() => router.push(`/(encargado)/auditoria?idProducto=${prod.idProducto}`)}
+              contentStyle={styles.btn}
+            >
+              Auditar stock físico / ajustar lote
+            </Button>
+            <Button
+              mode="outlined"
               icon="package-variant-remove"
               textColor={COLORS.errText}
               onPress={() => setMermaOpen(true)}

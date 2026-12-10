@@ -52,6 +52,7 @@ export interface VentaItemInput {
   cantidad: number;
   subtotalManual?: number;
   terminarBolsa?: boolean;
+  motivoCierreBolsa?: string;
 }
 
 export interface VentaRegistrada {
@@ -81,15 +82,22 @@ export interface ContactoSucursal {
   detalle?: string;
 }
 
+export type TipoAjusteStock = 'MERMA_CIERRE_BOLSA' | 'AJUSTE_MANUAL' | 'AUDITORIA_INVENTARIO';
+
 export interface AjusteStock {
   idAjuste: number;
   idSucursal: number;
   idProducto: number;
   productoNombre: string;
   idLote: number;
-  tipo: 'MERMA_CIERRE_BOLSA' | 'AJUSTE_MANUAL';
+  usuarioNombre?: string;
+  tipo: TipoAjusteStock;
   cantidadKg: number;
+  stockVirtualKg?: number | null;
+  stockFisicoKg?: number | null;
+  diferenciaKg?: number | null;
   costoMerma: number;
+  impactoCosto?: number;
   motivo: string;
   fechaHora: string;
 }
