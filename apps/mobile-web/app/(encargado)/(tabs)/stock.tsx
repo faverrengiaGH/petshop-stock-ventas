@@ -34,8 +34,16 @@ export default function StockScreen() {
   const [query, setQuery] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
   const [dialogVisible, setDialogVisible] = useState(false);
-  const [bolsasProd, setBolsasProd] = useState<StockSucursalItem | null>(null);
+  const [bolsasProdId, setBolsasProdId] = useState<number | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
+
+  const bolsasProd = useMemo(
+    () =>
+      bolsasProdId != null
+        ? stock.find((s) => s.idSucursal === idSucursal && s.idProducto === bolsasProdId) ?? null
+        : null,
+    [stock, idSucursal, bolsasProdId],
+  );
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -51,6 +59,8 @@ export default function StockScreen() {
     });
   }, [stock, idSucursal, filtro, query]);
 
+  const isDesktopWeb = Platform.OS === 'web' && isWideScreen;
+
   return (
     <ScreenBackground variant="light">
       <KeyboardAvoidingView
@@ -59,71 +69,111 @@ export default function StockScreen() {
       >
       <FadedScrollView
         variant="light"
+        hideFade={isDesktopWeb}
         style={styles.flex1}
-        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        contentContainerStyle={[
+          getPageScrollStyle(isWideScreen, 'encargado'),
+          isDesktopWeb && styles.desktopScroll,
+        ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Ver valorización FIFO"
-          onPress={() => router.push('/(encargado)/valorizacion')}
-          style={({ pressed }) => [
-            styles.valorizacionCard,
-            pressed && NEUMORPHIC.tilePressed,
-          ]}
-        >
-          <View style={styles.valorizacionLeft}>
-            <MaterialCommunityIcons
-              name="calculator-variant-outline"
-              size={22}
-              color={COLORS.primary}
+        {isDesktopWeb ? (
+          <View style={styles.desktopToolbar}>
+            <Searchbar
+              placeholder="Buscar producto o marca..."
+              value={query}
+              onChangeText={setQuery}
+              style={[styles.searchbar, styles.flex1]}
             />
-            <View style={styles.flex1}>
-              <Text variant="titleSmall" style={styles.title}>
-                Valorización FIFO · ${Math.round(valorizacionTotal).toLocaleString('es-AR')}
-              </Text>
-              <Text variant="bodySmall" style={styles.muted}>
-                Costo total del stock por lote
-              </Text>
-            </View>
+            <Button
+              mode="contained"
+              icon="plus-box-outline"
+              buttonColor={COLORS.accent}
+              textColor={COLORS.text}
+              onPress={() => router.push('/(encargado)/ingresar-lote')}
+              contentStyle={styles.btn}
+              style={[styles.dockBtn, styles.primaryDockBtn]}
+            >
+              Cargar lote
+            </Button>
+            <Button
+              mode="outlined"
+              icon="plus"
+              textColor={COLORS.text}
+              onPress={() => setDialogVisible(true)}
+              contentStyle={styles.btn}
+              style={[styles.outlinedLightBtn, styles.dockBtn]}
+            >
+              Nuevo producto
+            </Button>
           </View>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={22}
-            color={COLORS.mutedText}
-          />
-        </Pressable>
+        ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Abrir auditoría de stock físico"
-          onPress={() => router.push('/(encargado)/auditoria')}
-          style={({ pressed }) => [
-            styles.valorizacionCard,
-            pressed && NEUMORPHIC.tilePressed,
-          ]}
-        >
-          <View style={styles.valorizacionLeft}>
-            <MaterialCommunityIcons
-              name="clipboard-check-outline"
-              size={22}
-              color={COLORS.primary}
-            />
-            <View style={styles.flex1}>
-              <Text variant="titleSmall" style={styles.title}>
-                Auditoría de stock y ajustes
-              </Text>
-              <Text variant="bodySmall" style={styles.muted}>
-                Recuento físico vs. virtual, ajuste de lotes e historial
-              </Text>
+        <View style={isDesktopWeb ? styles.quickCardsRow : styles.quickCardsCol}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ver valorización FIFO"
+            onPress={() => router.push('/(encargado)/valorizacion')}
+            style={({ pressed }) => [
+              styles.valorizacionCard,
+              isDesktopWeb && styles.flex1,
+              pressed && NEUMORPHIC.tilePressed,
+            ]}
+          >
+            <View style={styles.valorizacionLeft}>
+              <MaterialCommunityIcons
+                name="calculator-variant-outline"
+                size={22}
+                color={COLORS.primary}
+              />
+              <View style={styles.flex1}>
+                <Text variant="titleSmall" style={styles.title}>
+                  Valorización FIFO · ${Math.round(valorizacionTotal).toLocaleString('es-AR')}
+                </Text>
+                <Text variant="bodySmall" style={styles.muted}>
+                  Costo total del stock por lote
+                </Text>
+              </View>
             </View>
-          </View>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={22}
-            color={COLORS.mutedText}
-          />
-        </Pressable>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={22}
+              color={COLORS.mutedText}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Abrir auditoría de stock físico"
+            onPress={() => router.push('/(encargado)/auditoria')}
+            style={({ pressed }) => [
+              styles.valorizacionCard,
+              isDesktopWeb && styles.flex1,
+              pressed && NEUMORPHIC.tilePressed,
+            ]}
+          >
+            <View style={styles.valorizacionLeft}>
+              <MaterialCommunityIcons
+                name="clipboard-check-outline"
+                size={22}
+                color={COLORS.primary}
+              />
+              <View style={styles.flex1}>
+                <Text variant="titleSmall" style={styles.title}>
+                  Auditoría de stock y ajustes
+                </Text>
+                <Text variant="bodySmall" style={styles.muted}>
+                  Recuento físico vs. virtual, ajuste de lotes e historial
+                </Text>
+              </View>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={22}
+              color={COLORS.mutedText}
+            />
+          </Pressable>
+        </View>
 
         <View style={styles.chipsRow}>
           <Chip
@@ -161,98 +211,155 @@ export default function StockScreen() {
             </Card.Content>
           </Card>
         ) : (
-          items.map((prod) => (
-            <Card key={prod.idProducto} mode="outlined" style={styles.card}>
-              <Card.Content style={styles.content}>
-                <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
-                  <View style={[styles.flex1, styles.prodInfoCol]}>
-                    <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
-                    {prod.promocionPorcentaje ? (
-                      <Text variant="labelMedium" style={styles.promoBadge}>
-                        En promoción (-{prod.promocionPorcentaje}%)
-                      </Text>
-                    ) : null}
-                    <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
-                      Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg (~{prod.bolsasEquivalentes.toFixed(1)} bolsas)
-                    </Text>
-                    <Text variant="bodySmall" style={[styles.muted, styles.tabular]}>
-                      {prod.precioVentaBolsa != null
-                        ? `Bolsa $${prod.precioVentaBolsa.toLocaleString('es-AR')}`
-                        : 'Sin venta por bolsa'}{' '}
-                      ·{' '}
-                      {prod.precioVentaKg != null
-                        ? `Kg $${prod.precioVentaKg.toLocaleString('es-AR')}`
-                        : 'Solo bolsa cerrada'}
-                    </Text>
-                    <View style={styles.badgeWrap}>
-                      <StatusBadge estado={prod.estadoStock} />
+          <View style={isDesktopWeb ? styles.desktopGrid : styles.mobileList}>
+            {items.map((prod) => (
+              <Card
+                key={prod.idProducto}
+                mode="outlined"
+                style={[styles.card, isDesktopWeb && styles.cardDesktop]}
+              >
+                <Card.Content style={[styles.content, isDesktopWeb && styles.cardContentDesktop]}>
+                  {isDesktopWeb ? (
+                    <>
+                      <View style={styles.prodInfoCol}>
+                        <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
+                        {prod.promocionPorcentaje ? (
+                          <Text variant="labelMedium" style={styles.promoBadge}>
+                            En promoción (-{prod.promocionPorcentaje}%)
+                          </Text>
+                        ) : null}
+                        <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+                          Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg (~{prod.bolsasEquivalentes.toFixed(1)} bolsas)
+                        </Text>
+                        <Text variant="bodySmall" style={[styles.muted, styles.tabular]}>
+                          {prod.precioVentaBolsa != null
+                            ? `Bolsa $${prod.precioVentaBolsa.toLocaleString('es-AR')}`
+                            : 'Sin venta por bolsa'}{' '}
+                          ·{' '}
+                          {prod.precioVentaKg != null
+                            ? `Kg $${prod.precioVentaKg.toLocaleString('es-AR')}`
+                            : 'Solo bolsa cerrada'}
+                        </Text>
+                        <View style={styles.badgeWrap}>
+                          <StatusBadge estado={prod.estadoStock} />
+                        </View>
+                      </View>
+                      <View style={styles.cardActionsRow}>
+                        <Button
+                          mode="outlined"
+                          icon="package-variant-closed"
+                          onPress={() => setBolsasProdId(prod.idProducto)}
+                          contentStyle={styles.cardActionContent}
+                          style={[styles.cardActionBtn, styles.flex1]}
+                        >
+                          Ver bolsas
+                        </Button>
+                        <Button
+                          mode="outlined"
+                          icon="pencil-outline"
+                          onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
+                          contentStyle={styles.cardActionContent}
+                          style={[styles.cardActionBtn, styles.flex1]}
+                        >
+                          Editar
+                        </Button>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
+                      <View style={[styles.flex1, styles.prodInfoCol]}>
+                        <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
+                        {prod.promocionPorcentaje ? (
+                          <Text variant="labelMedium" style={styles.promoBadge}>
+                            En promoción (-{prod.promocionPorcentaje}%)
+                          </Text>
+                        ) : null}
+                        <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+                          Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg (~{prod.bolsasEquivalentes.toFixed(1)} bolsas)
+                        </Text>
+                        <Text variant="bodySmall" style={[styles.muted, styles.tabular]}>
+                          {prod.precioVentaBolsa != null
+                            ? `Bolsa $${prod.precioVentaBolsa.toLocaleString('es-AR')}`
+                            : 'Sin venta por bolsa'}{' '}
+                          ·{' '}
+                          {prod.precioVentaKg != null
+                            ? `Kg $${prod.precioVentaKg.toLocaleString('es-AR')}`
+                            : 'Solo bolsa cerrada'}
+                        </Text>
+                        <View style={styles.badgeWrap}>
+                          <StatusBadge estado={prod.estadoStock} />
+                        </View>
+                      </View>
+                      <View style={[styles.cardActionsCol, isLargeFont && styles.cardActionsRow]}>
+                        <Button
+                          mode="outlined"
+                          icon="package-variant-closed"
+                          onPress={() => setBolsasProdId(prod.idProducto)}
+                          contentStyle={styles.cardActionContent}
+                          style={styles.cardActionBtn}
+                        >
+                          Ver bolsas
+                        </Button>
+                        <Button
+                          mode="outlined"
+                          icon="pencil-outline"
+                          onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
+                          contentStyle={styles.cardActionContent}
+                          style={styles.cardActionBtn}
+                        >
+                          Editar
+                        </Button>
+                      </View>
                     </View>
-                  </View>
-                  <View style={[styles.cardActionsCol, isLargeFont && styles.cardActionsRow]}>
-                    <Button
-                      mode="outlined"
-                      icon="package-variant-closed"
-                      onPress={() => setBolsasProd(prod)}
-                      contentStyle={styles.cardActionContent}
-                      style={styles.cardActionBtn}
-                    >
-                      Ver bolsas
-                    </Button>
-                    <Button
-                      mode="outlined"
-                      icon="pencil-outline"
-                      onPress={() => router.push(`/(encargado)/producto/${prod.idProducto}`)}
-                      contentStyle={styles.cardActionContent}
-                      style={styles.cardActionBtn}
-                    >
-                      Editar
-                    </Button>
-                  </View>
-                </View>
-              </Card.Content>
-            </Card>
-          ))
+                  )}
+                </Card.Content>
+              </Card>
+            ))}
+          </View>
         )}
       </FadedScrollView>
 
-      <View style={[styles.bottomSearchDock, isWideScreen && styles.bottomSearchDockWide]}>
-        <View style={[styles.actionsRow, isLargeFont && styles.stackCol]}>
-          <Button
-            mode="contained"
-            icon="plus-box-outline"
-            buttonColor={COLORS.accent}
-            textColor={COLORS.text}
-            onPress={() => router.push('/(encargado)/ingresar-lote')}
-            contentStyle={styles.btn}
-            style={[styles.flex1, styles.dockBtn, styles.primaryDockBtn]}
-          >
-            Cargar lote
-          </Button>
-          <Button
-            mode="outlined"
-            icon="plus"
-            textColor={COLORS.text}
-            onPress={() => setDialogVisible(true)}
-            contentStyle={styles.btn}
-            style={[styles.flex1, styles.outlinedLightBtn, styles.dockBtn]}
-          >
-            Nuevo producto
-          </Button>
+      {!isDesktopWeb ? (
+        <View style={[styles.bottomSearchDock, isWideScreen && styles.bottomSearchDockWide]}>
+          <View style={[styles.actionsRow, isLargeFont && styles.stackCol]}>
+            <Button
+              mode="contained"
+              icon="plus-box-outline"
+              buttonColor={COLORS.accent}
+              textColor={COLORS.text}
+              onPress={() => router.push('/(encargado)/ingresar-lote')}
+              contentStyle={styles.btn}
+              style={[styles.flex1, styles.dockBtn, styles.primaryDockBtn]}
+            >
+              Cargar lote
+            </Button>
+            <Button
+              mode="outlined"
+              icon="plus"
+              textColor={COLORS.text}
+              onPress={() => setDialogVisible(true)}
+              contentStyle={styles.btn}
+              style={[styles.flex1, styles.outlinedLightBtn, styles.dockBtn]}
+            >
+              Nuevo producto
+            </Button>
+          </View>
+          <Searchbar
+            placeholder="Buscar producto o marca..."
+            value={query}
+            onChangeText={setQuery}
+            style={styles.searchbar}
+          />
         </View>
-        <Searchbar
-          placeholder="Buscar producto o marca..."
-          value={query}
-          onChangeText={setQuery}
-          style={styles.searchbar}
-        />
-      </View>
+      ) : null}
       </KeyboardAvoidingView>
 
       <BolsasFifoDialog
         visible={bolsasProd != null}
         producto={bolsasProd}
         lotes={lotes}
-        onDismiss={() => setBolsasProd(null)}
+        onDismiss={() => setBolsasProdId(null)}
+        onAdjusted={(msg) => setSnack(msg)}
       />
 
       <NuevoProductoDialog
@@ -273,6 +380,36 @@ export default function StockScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
+  desktopScroll: { maxWidth: 1160 },
+  desktopToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  quickCardsRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  quickCardsCol: {
+    gap: SPACING.md,
+  },
+  mobileList: { gap: SPACING.md },
+  desktopGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+    alignItems: 'stretch',
+  },
+  cardDesktop: {
+    flexBasis: '31%',
+    flexGrow: 1,
+    minWidth: 270,
+  },
+  cardContentDesktop: {
+    flex: 1,
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
   searchbar: {
     backgroundColor: COLORS.surface,
     ...NEUMORPHIC.card,

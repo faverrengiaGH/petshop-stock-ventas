@@ -110,67 +110,70 @@ export default function InicioScreen() {
             contentContainerStyle={styles.notesContent}
             nestedScrollEnabled
           >
-            {avisosBajoStock.length > 0 ? (
-              <View style={styles.lowStockSection}>
-                {avisosBajoStock.map((p) => {
-                  const agotado = p.estadoStock === 'AGOTADO';
-                  return (
-                    <View
-                      key={`low-${p.idProducto}`}
-                      style={[styles.lowStockRow, agotado && styles.lowStockRowErr]}
-                    >
-                      <MaterialCommunityIcons
-                        name={agotado ? 'alert-circle-outline' : 'alert-outline'}
-                        size={18}
-                        color={agotado ? COLORS.errText : COLORS.warnText}
-                      />
-                      <View style={styles.lowStockInfo}>
-                        <Text
-                          variant="bodyMedium"
-                          style={[
-                            styles.lowStockTitle,
-                            { color: agotado ? COLORS.errText : COLORS.warnText },
-                          ]}
-                        >
-                          {agotado ? 'Sin stock' : 'Stock bajo'}: {p.nombre} ({p.pesoBolsaKg} kg)
-                        </Text>
-                        <Text variant="bodySmall" style={styles.muted}>
-                          Quedan {p.cantidadDisponibleKg.toFixed(1)} kg (mín. {p.stockMinimoKg} kg) ·
-                          Se quita al reponer
-                        </Text>
-                      </View>
-                      <Button
-                        compact
-                        mode="outlined"
-                        onPress={() => router.push('/(encargado)/ingresar-lote')}
-                        textColor={agotado ? COLORS.errText : COLORS.warnText}
-                        style={styles.reponerBtn}
-                      >
-                        Reponer
-                      </Button>
-                    </View>
-                  );
-                })}
-                {notas.length > 0 ? <Divider style={styles.divider} /> : null}
-              </View>
-            ) : null}
-
             {notas.length === 0 && avisosBajoStock.length === 0 ? (
               <Text variant="bodyMedium" style={styles.muted}>
                 Sin anotaciones pendientes en esta sucursal.
               </Text>
             ) : (
-              notas.map((n, idx) => (
-                <View key={n.idAnotacion} style={styles.noteItem}>
-                  <Text variant="bodyLarge" style={styles.noteText}>
-                    • {n.contenido}
-                  </Text>
-                  <Text variant="bodySmall" style={styles.muted}>
-                    {new Date(n.fechaCreacion).toLocaleDateString('es-AR')} · {n.autorNombre}
-                  </Text>
-                  {idx < notas.length - 1 ? <Divider style={styles.divider} /> : null}
-                </View>
-              ))
+              <>
+                {notas.map((n, idx) => (
+                  <View key={n.idAnotacion} style={styles.noteItem}>
+                    <Text variant="bodyLarge" style={styles.noteText}>
+                      • {n.contenido}
+                    </Text>
+                    <Text variant="bodySmall" style={styles.muted}>
+                      {new Date(n.fechaCreacion).toLocaleDateString('es-AR')} · {n.autorNombre}
+                    </Text>
+                    {idx < notas.length - 1 || avisosBajoStock.length > 0 ? (
+                      <Divider style={styles.divider} />
+                    ) : null}
+                  </View>
+                ))}
+
+                {avisosBajoStock.length > 0 ? (
+                  <View style={styles.lowStockSection}>
+                    {avisosBajoStock.map((p) => {
+                      const agotado = p.estadoStock === 'AGOTADO';
+                      return (
+                        <View
+                          key={`low-${p.idProducto}`}
+                          style={[styles.lowStockRow, agotado && styles.lowStockRowErr]}
+                        >
+                          <MaterialCommunityIcons
+                            name={agotado ? 'alert-circle-outline' : 'alert-outline'}
+                            size={18}
+                            color={agotado ? COLORS.errText : COLORS.warnText}
+                          />
+                          <View style={styles.lowStockInfo}>
+                            <Text
+                              variant="bodyMedium"
+                              style={[
+                                styles.lowStockTitle,
+                                { color: agotado ? COLORS.errText : COLORS.warnText },
+                              ]}
+                            >
+                              {agotado ? 'Sin stock' : 'Stock bajo'}: {p.nombre} ({p.pesoBolsaKg} kg)
+                            </Text>
+                            <Text variant="bodySmall" style={styles.muted}>
+                              Quedan {p.cantidadDisponibleKg.toFixed(1)} kg (mín. {p.stockMinimoKg} kg) ·
+                              Se quita al reponer
+                            </Text>
+                          </View>
+                          <Button
+                            compact
+                            mode="outlined"
+                            onPress={() => router.push('/(encargado)/ingresar-lote')}
+                            textColor={agotado ? COLORS.errText : COLORS.warnText}
+                            style={styles.reponerBtn}
+                          >
+                            Reponer
+                          </Button>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </>
             )}
           </ScrollView>
         </Card>

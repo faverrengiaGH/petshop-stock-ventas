@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
@@ -6,11 +7,14 @@ import {
   Card,
   Chip,
   Divider,
+  IconButton,
   SegmentedButtons,
+  Snackbar,
   Text,
   TextInput,
 } from 'react-native-paper';
 import { PeriodoPicker } from '../../src/components/PeriodoPicker';
+import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
 import { USE_MOCKS } from '../../src/services/apiClient';
@@ -24,8 +28,24 @@ function todayIso(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function ReportesConsolidadosScreen() {
-  const { sucursales, ventas, gastos, ajustes, obtenerReporteConsolidado } = useStore();
+  const { usuario } = useAuth();
+  const {
+    sucursales,
+    ventas,
+    gastos,
+    ajustes,
+    anotaciones,
+    crearAnotacion,
+    eliminarAnotacion,
+    obtenerReporteConsolidado,
+  } = useStore();
   const { isWideScreen, isLargeFont } = useDeviceFontScale();
 
   const [modo, setModo] = useState<ModoFiltro>('MES');
@@ -36,37 +56,76 @@ export default function ReportesConsolidadosScreen() {
   const [reporteApi, setReporteApi] = useState<ReporteConsolidado | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notaTexto, setNotaTexto] = useState('');
+  const [notaErr, setNotaErr] = useState<string | null>(null);
+  const [notaSaving, setNotaSaving] = useState(false);
+  const [snack, setSnack] = useState<string | null>(null);
+
+  const selectedSucursal = useMemo(
+    () => (sucursalFilter != null ? sucursales.find((s) => s.idSucursal === sucursalFilter) ?? null : null),
+    [sucursales, sucursalFilter],
+  );
+
+  const notasSucursal = useMemo(() => {
+    if (sucursalFilter == null) return [];
+    return anotaciones
+      .filter((a) => a.idSucursal === sucursalFilter)
+      .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion));
+  }, [anotaciones, sucursalFilter]);
+
+  async function handleCrearNota() {
+    if (sucursalFilter == null) return;
+    const clean = notaTexto.trim();
+    if (!clean) {
+      setNotaErr('Escribí una anotación para los empleados.');
+      return;
+    }
+    setNotaErr(null);
+    setNotaSaving(true);
+    try {
+      await crearAnotacion(sucursalFilter, usuario?.nombre ?? 'Administrador', clean);
+      setNotaTexto('');
+      setSnack(`Anotación enviada a ${selectedSucursal?.nombre ?? 'la sucursal'}.`);
+    } catch (e) {
+      setNotaErr(e instanceof Error ? e.message : 'No se pudo guardar la anotación.');
+    } finally {
+      setNotaSaving(false);
+    }
+  }
 
   const activas = useMemo(() => sucursales.filter((s) => s.activa), [sucursales]);
 
-  const cargarReporte = useCallback(async () => {
-    if (USE_MOCKS) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const params =
-        modo === 'MES'
-          ? { periodo, ...(sucursalFilter ? { idSucursal: sucursalFilter } : {}) }
-          : {
-              desde: desde.trim(),
-              hasta: hasta.trim(),
-              ...(sucursalFilter ? { idSucursal: sucursalFilter } : {}),
-            };
-      const data = await obtenerReporteConsolidado(params);
-      setReporteApi(data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo cargar el reporte consolidado.');
-      setReporteApi(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [modo, periodo, desde, hasta, sucursalFilter, obtenerReporteConsolidado]);
+  const cargarReporte = useCallback(
+    async (overrideDesde?: string, overrideHasta?: string) => {
+      if (USE_MOCKS) return;
+      const d = (overrideDesde ?? desde).trim();
+      const h = (overrideHasta ?? hasta).trim();
+      setLoading(true);
+      setError(null);
+      try {
+        const params =
+          modo === 'MES'
+            ? { periodo, ...(sucursalFilter ? { idSucursal: sucursalFilter } : {}) }
+            : {
+                desde: d,
+                hasta: h,
+                ...(sucursalFilter ? { idSucursal: sucursalFilter } : {}),
+              };
+        const data = await obtenerReporteConsolidado(params);
+        setReporteApi(data);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'No se pudo cargar el reporte consolidado.');
+        setReporteApi(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [modo, periodo, desde, hasta, sucursalFilter, obtenerReporteConsolidado],
+  );
 
   useEffect(() => {
-    if (modo === 'MES') {
-      void cargarReporte();
-    }
-  }, [modo, periodo, sucursalFilter, cargarReporte]);
+    void cargarReporte();
+  }, [modo, periodo, sucursalFilter]);
 
   const fallbackLocal = useMemo<ReporteConsolidado>(() => {
     const filtradas = sucursalFilter
@@ -232,8 +291,8 @@ export default function ReportesConsolidadosScreen() {
             value={modo}
             onValueChange={(v) => setModo(v as ModoFiltro)}
             buttons={[
-              { value: 'MES', label: 'Por mes' },
-              { value: 'RANGO', label: 'Rango de fechas' },
+              { value: 'MES', label: 'Por mes', style: { flex: 1 } },
+              { value: 'RANGO', label: 'Rango de fechas', style: { flex: 1 } },
             ]}
           />
 
@@ -257,6 +316,41 @@ export default function ReportesConsolidadosScreen() {
                   style={styles.rangeInput}
                 />
               </View>
+              <View style={styles.chipsRow}>
+                <Chip
+                  onPress={() => {
+                    const d = daysAgoIso(7);
+                    const h = todayIso();
+                    setDesde(d);
+                    setHasta(h);
+                    void cargarReporte(d, h);
+                  }}
+                >
+                  Últimos 7 días
+                </Chip>
+                <Chip
+                  onPress={() => {
+                    const d = daysAgoIso(30);
+                    const h = todayIso();
+                    setDesde(d);
+                    setHasta(h);
+                    void cargarReporte(d, h);
+                  }}
+                >
+                  Últimos 30 días
+                </Chip>
+                <Chip
+                  onPress={() => {
+                    const d = '2026-11-01';
+                    const h = todayIso();
+                    setDesde(d);
+                    setHasta(h);
+                    void cargarReporte(d, h);
+                  }}
+                >
+                  Nov–Dic 2026
+                </Chip>
+              </View>
               <Button mode="contained" onPress={() => void cargarReporte()} contentStyle={styles.btn}>
                 Consultar rango
               </Button>
@@ -264,6 +358,103 @@ export default function ReportesConsolidadosScreen() {
           )}
         </Card.Content>
       </Card>
+
+      {sucursalFilter != null && selectedSucursal ? (
+        <Card mode="outlined" style={styles.card}>
+          <Card.Content style={styles.content}>
+            <Text variant="titleMedium" style={styles.title}>
+              Acciones de {selectedSucursal.nombre}
+            </Text>
+
+            <View style={[styles.branchActionsRow, isLargeFont && styles.stackCol]}>
+              <Button
+                mode="contained"
+                icon="receipt-text-outline"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(admin)/sucursal-ventas',
+                    params: { idSucursal: String(sucursalFilter) },
+                  })
+                }
+                contentStyle={styles.btn}
+                style={styles.flex1}
+              >
+                Ver ventas
+              </Button>
+              <Button
+                mode="outlined"
+                icon="clipboard-check-outline"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(admin)/sucursal-auditoria',
+                    params: { idSucursal: String(sucursalFilter) },
+                  })
+                }
+                contentStyle={styles.btn}
+                style={[styles.flex1, styles.outlinedBtn]}
+              >
+                Auditoría y ajustes
+              </Button>
+            </View>
+
+            <Divider style={styles.divider} />
+
+            <Text variant="labelLarge" style={styles.sectionLabel}>
+              Anotaciones para empleados ({notasSucursal.length})
+            </Text>
+            <View style={[styles.noteInputRow, isLargeFont && styles.stackCol]}>
+              <TextInput
+                label="Mensaje para la sucursal"
+                value={notaTexto}
+                onChangeText={(t) => {
+                  setNotaTexto(t);
+                  if (notaErr) setNotaErr(null);
+                }}
+                placeholder="Ej: Controlar vencimiento de bolsas abiertas..."
+                mode="outlined"
+                style={[styles.rangeInput, styles.flex1]}
+              />
+              <Button
+                mode="contained-tonal"
+                icon="send"
+                onPress={handleCrearNota}
+                loading={notaSaving}
+                disabled={notaSaving}
+                contentStyle={styles.btn}
+              >
+                Enviar
+              </Button>
+            </View>
+            {notaErr ? <Text style={styles.errText}>{notaErr}</Text> : null}
+
+            {notasSucursal.length === 0 ? (
+              <Text variant="bodySmall" style={styles.muted}>
+                Sin anotaciones activas en {selectedSucursal.nombre}.
+              </Text>
+            ) : (
+              notasSucursal.map((n) => (
+                <View key={n.idAnotacion} style={styles.noteRow}>
+                  <View style={styles.flex1}>
+                    <Text variant="bodyMedium" style={styles.title}>
+                      • {n.contenido}
+                    </Text>
+                    <Text variant="bodySmall" style={styles.muted}>
+                      {new Date(n.fechaCreacion).toLocaleDateString('es-AR')} · {n.autorNombre}
+                    </Text>
+                  </View>
+                  <IconButton
+                    icon="delete-outline"
+                    size={20}
+                    iconColor={COLORS.errText}
+                    accessibilityLabel="Eliminar anotación"
+                    onPress={() => void eliminarAnotacion(n.idAnotacion)}
+                  />
+                </View>
+              ))
+            )}
+          </Card.Content>
+        </Card>
+      ) : null}
 
       {loading ? (
         <Card mode="outlined" style={styles.card}>
@@ -425,6 +616,9 @@ export default function ReportesConsolidadosScreen() {
           </Card>
         </>
       ) : null}
+      <Snackbar visible={snack != null} onDismiss={() => setSnack(null)} duration={3500}>
+        {snack ?? ''}
+      </Snackbar>
     </ScrollView>
   );
 }
@@ -435,6 +629,22 @@ const styles = StyleSheet.create({
   sectionLabel: { color: COLORS.primary, fontWeight: '700' },
   card: { backgroundColor: COLORS.surface, ...NEUMORPHIC.adminCard },
   content: { gap: 10 },
+  flex1: { flex: 1 },
+  branchActionsRow: { flexDirection: 'row', gap: 10 },
+  outlinedBtn: { borderColor: COLORS.primary },
+  noteInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 8,
+    paddingLeft: 12,
+    paddingVertical: 4,
+  },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   rangeBox: { gap: 8 },
   rangeRow: { flexDirection: 'row', gap: 8 },

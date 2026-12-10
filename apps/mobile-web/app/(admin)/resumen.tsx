@@ -185,21 +185,36 @@ export default function AdminResumenScreen() {
 
       <Card mode="outlined" style={styles.card}>
         <Card.Content style={styles.content}>
-          <Text variant="titleMedium" style={styles.title}>
-            Alertas Activas ({alertas.length})
-          </Text>
-          {alertas.length === 0 ? (
-            <Text style={styles.muted}>Sin alertas activas en las sucursales.</Text>
-          ) : (
-            alertas.map((a) => (
-              <View key={a.id} style={styles.alertRow}>
-                <MaterialCommunityIcons name="alert-outline" size={18} color={COLORS.warnText} />
-                <Text variant="bodyMedium" style={styles.alertText}>
-                  {a.sucursalNombre} — {a.mensaje}
+          {(() => {
+            const seenStock = new Set<string>();
+            const alertasDedup = alertas.filter((a) => {
+              if (a.tipo === 'STOCK_BAJO' && a.idProducto != null) {
+                const key = `${a.idSucursal}:${a.idProducto}`;
+                if (seenStock.has(key)) return false;
+                seenStock.add(key);
+              }
+              return true;
+            });
+            return (
+              <>
+                <Text variant="titleMedium" style={styles.title}>
+                  Alertas Activas ({alertasDedup.length})
                 </Text>
-              </View>
-            ))
-          )}
+                {alertasDedup.length === 0 ? (
+                  <Text style={styles.muted}>Sin alertas activas en las sucursales.</Text>
+                ) : (
+                  alertasDedup.map((a) => (
+                    <View key={a.id} style={styles.alertRow}>
+                      <MaterialCommunityIcons name="alert-outline" size={18} color={COLORS.warnText} />
+                      <Text variant="bodyMedium" style={styles.alertText}>
+                        {a.sucursalNombre} — {a.mensaje}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </>
+            );
+          })()}
         </Card.Content>
       </Card>
     </ScrollView>
