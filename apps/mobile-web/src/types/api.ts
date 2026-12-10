@@ -136,6 +136,7 @@ export interface AlertaActiva {
   id: string;
   idSucursal: number;
   sucursalNombre: string;
+  idProducto?: number | null;
   tipo: 'STOCK_BAJO' | 'RENTABILIDAD_NEGATIVA';
   mensaje: string;
 }
@@ -180,17 +181,27 @@ export interface ReporteProductoMetric {
   descuentoPromocion: number;
 }
 
+export interface GastoPorConceptoMetric {
+  concepto: string;
+  monto: number;
+}
+
 export interface ReporteMensual {
   idSucursal: number;
   periodo: string;
+  desde?: string | null;
+  hasta?: string | null;
   cantidadVentas: number;
   totalFacturado: number;
   totalDescuentosPromocion: number;
   costoFifoTotal: number;
   gananciaBrutaFifo: number;
+  margenBrutoPorcentaje: number | null;
   totalMermas: number;
   totalGastosFijos: number;
+  gastosPorConcepto: GastoPorConceptoMetric[];
   rentabilidadNeta: number;
+  margenNetoPorcentaje: number | null;
   topProductosPorCantidad: ReporteProductoMetric[];
   topProductosPorMonto: ReporteProductoMetric[];
   comparativoMesAnterior: {
@@ -198,11 +209,13 @@ export interface ReporteMensual {
     totalFacturadoAnterior: number;
     rentabilidadNetaAnterior: number;
     variacionFacturadoPorcentaje: number | null;
-  };
+  } | null;
 }
 
 export interface ReporteConsolidado {
   periodo: string;
+  desde?: string | null;
+  hasta?: string | null;
   ventasPorSucursal: {
     idSucursal: number;
     nombre: string;
@@ -212,6 +225,9 @@ export interface ReporteConsolidado {
   }[];
   totalVentas: number;
   totalDescuentosPromocion: number;
+  costoFifoTotal: number;
+  gananciaBrutaTotal: number;
+  margenBrutoPorcentaje: number | null;
   topProductosPorCantidad: (ReporteProductoMetric & {
     desgloseSucursales: { idSucursal: number; nombre: string; cantidadKg: number; monto: number }[];
   })[];
@@ -219,16 +235,22 @@ export interface ReporteConsolidado {
     desgloseSucursales: { idSucursal: number; nombre: string; cantidadKg: number; monto: number }[];
   })[];
   gastosPorSucursal: { idSucursal: number; nombre: string; totalGastos: number }[];
+  gastosPorConcepto: GastoPorConceptoMetric[];
   totalGastos: number;
   totalMermas: number;
   rentabilidadNetaPorSucursal: {
     idSucursal: number;
     nombre: string;
+    totalVentas: number;
+    costoFifoTotal: number;
     gananciaBrutaFifo: number;
+    margenBrutoPorcentaje: number | null;
     totalMermas: number;
     totalGastos: number;
     rentabilidadNeta: number;
+    margenNetoPorcentaje: number | null;
     alertaNegativa: boolean;
   }[];
   rentabilidadNetaTotal: number;
+  margenNetoPorcentaje: number | null;
 }
