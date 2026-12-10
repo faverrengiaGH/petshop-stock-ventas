@@ -23,6 +23,7 @@ export default function EncargadoStackLayout() {
       <Stack.Screen name="producto/[id]" options={{ title: 'Detalle de Producto' }} />
       <Stack.Screen name="ingresar-lote" options={{ title: 'Ingresar Mercadería' }} />
       <Stack.Screen name="valorizacion" options={{ title: 'Valorización FIFO' }} />
+      <Stack.Screen name="auditoria" options={{ title: 'Auditoría de Stock' }} />
       <Stack.Screen name="reporte" options={{ title: 'Reporte Mensual' }} />
       <Stack.Screen name="gastos" options={{ title: 'Gastos Fijos' }} />
       <Stack.Screen name="anotaciones" options={{ title: 'Anotaciones' }} />

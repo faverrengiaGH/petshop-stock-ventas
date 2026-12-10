@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
+import { Button, Chip, Dialog, Portal, Text, TextInput } from 'react-native-paper';
 import { useStore } from '../context/StoreContext';
 import { COLORS } from '../theme/theme';
+
+const MOTIVOS_CIERRE = [
+  'Bolsa vacía en mostrador',
+  'Diferencia de pesaje',
+  'Rotura o pérdida',
+  'Humedad / merma natural',
+];
 
 interface Props {
   visible: boolean;
@@ -23,7 +30,7 @@ export function TerminarBolsaDialog({
 }: Props) {
   const { obtenerRemanenteBolsa, terminarBolsa } = useStore();
   const [kgInput, setKgInput] = useState('0');
-  const [motivo, setMotivo] = useState('Cierre físico de bolsa en mostrador');
+  const [motivo, setMotivo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<{ idLote: number; cantidadSugeridaKg: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -35,12 +42,12 @@ export function TerminarBolsaDialog({
       return;
     }
     setError(null);
+    setMotivo('');
     void obtenerRemanenteBolsa(idSucursal, idProducto).then((res) => {
       if (!active) return;
       setInfo(res);
       if (res) {
         setKgInput(String(res.cantidadSugeridaKg));
-        setMotivo('Cierre físico de bolsa en mostrador');
       }
     });
     return () => {
@@ -55,11 +62,16 @@ export function TerminarBolsaDialog({
       setError('Ingresá una cantidad en kg mayor a cero.');
       return;
     }
+    const motivoTrim = motivo.trim();
+    if (motivoTrim.length < 3) {
+      setError('El motivo de cierre de bolsa es obligatorio (mín. 3 caracteres) para auditoría.');
+      return;
+    }
     setSubmitting(true);
     try {
-      const ajuste = await terminarBolsa(idSucursal, idProducto, parsed, motivo);
+      const ajuste = await terminarBolsa(idSucursal, idProducto, parsed, motivoTrim);
       onDismiss();
-      onSuccess(`Merma registrada: ${ajuste.cantidadKg} kg de ${ajuste.productoNombre}.`);
+      onSuccess(`Cierre auditado: ${ajuste.cantidadKg} kg de ${ajuste.productoNombre}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar la merma.');
     } finally {
@@ -79,7 +91,7 @@ export function TerminarBolsaDialog({
             <View style={styles.noticeBox}>
               <Text variant="bodyMedium" style={styles.noticeText}>
                 Lote FIFO #{info.idLote} · Remanente sugerido: {info.cantidadSugeridaKg} kg. Se
-                registrará como merma sin modificar tus ventas.
+                registrará como merma auditada sin modificar tus ventas.
               </Text>
             </View>
           ) : (
@@ -97,12 +109,30 @@ export function TerminarBolsaDialog({
             style={styles.input}
           />
           <TextInput
-            label="Motivo (opcional)"
+            label="Motivo de cierre (obligatorio) *"
             value={motivo}
-            onChangeText={setMotivo}
+            onChangeText={(t) => {
+              setMotivo(t);
+              if (error) setError(null);
+            }}
+            placeholder="Ej: Bolsa vacía con resto de polvo"
             mode="outlined"
             style={styles.input}
           />
+          <View style={styles.chipsRow}>
+            {MOTIVOS_CIERRE.map((m) => (
+              <Chip
+                key={m}
+                selected={motivo.trim() === m}
+                onPress={() => {
+                  setMotivo(m);
+                  if (error) setError(null);
+                }}
+              >
+                {m}
+              </Chip>
+            ))}
+          </View>
           {error ? (
             <Text variant="bodySmall" style={styles.errorText}>
               {error}
@@ -117,10 +147,11 @@ export function TerminarBolsaDialog({
             mode="contained"
             buttonColor={COLORS.errText}
             onPress={handleConfirm}
-            disabled={!info}
+            disabled={!info || submitting}
+            loading={submitting}
             contentStyle={styles.btn}
           >
-            Confirmar merma
+            Confirmar cierre
           </Button>
         </Dialog.Actions>
       </Dialog>
@@ -142,6 +173,7 @@ const styles = StyleSheet.create({
   },
   noticeText: { color: COLORS.errText, fontWeight: '600' },
   input: { backgroundColor: COLORS.surface },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   errorText: { color: COLORS.errText, fontWeight: '600' },
   actions: { paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
   btn: { minHeight: 48 },

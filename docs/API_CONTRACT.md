@@ -124,19 +124,31 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ### Valorización FIFO (`CU-08`)
 - `GET /sucursales/:idSucursal/valorizacion` → devuelve por producto `cantidadDisponibleKg`, `costoPromedioKg`, `valorTotalStock` y detalle de lotes con `cantidadRestanteKg > 0`.
 
-### Terminar Bolsa / Merma (`CU-24`)
+### Terminar Bolsa / Merma y Auditoría de Stock (`CU-24`)
 - `GET /sucursales/:idSucursal/stock/:idProducto/remanente-bolsa` → devuelve el `idLote` más antiguo y la `cantidadSugeridaKg` para prellenar el diálogo.
+- `GET /sucursales/:idSucursal/ajustes?tipo=&idProducto=&desde=YYYY-MM-DD&hasta=YYYY-MM-DD` → devuelve historial auditable de mermas, cierres de bolsa y auditorías físicas (`idAjuste`, `idSucursal`, `idProducto`, `productoNombre`, `idLote`, `usuarioNombre`, `tipo`, `cantidadKg`, `stockVirtualKg`, `stockFisicoKg`, `diferenciaKg`, `costoMerma`, `impactoCosto`, `motivo`, `fechaHora`).
 - `POST /sucursales/:idSucursal/ajustes`
-  - **Body:**
+  - **Body (Merma / Ajuste manual):**
 ```json
 {
   "idProducto": 3,
   "tipo": "MERMA_CIERRE_BOLSA",
   "cantidadKg": 0.35,
-  "motivo": "Cierre físico de bolsa en mostrador"
+  "motivo": "Cierre físico de bolsa en mostrador",
+  "idLote": 12
 }
 ```
-  - Descuenta en transacción ACID y publica evento Kafka `stock.ajustado`.
+  - **Body (Auditoría de inventario físico vs. virtual):**
+```json
+{
+  "idProducto": 3,
+  "tipo": "AUDITORIA_INVENTARIO",
+  "stockFisicoKg": 18.5,
+  "motivo": "Recuento físico semanal de depósito",
+  "idLote": 12
+}
+```
+  - Calcula `diferenciaKg = stockFisicoKg - stockVirtualKg` en transacción ACID (`FOR UPDATE`): si es faltante (`< 0`) descuenta FIFO (o del `idLote` indicado); si es sobrante (`> 0`) ajusta el `idLote` indicado o el último lote del producto. Publica evento Kafka `stock.ajustado`.
 
 ---
 
@@ -148,13 +160,13 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ```json
 {
   "items": [
-    { "idProducto": 3, "formato": "KG", "cantidad": 2.5, "subtotalManual": 7000, "terminarBolsa": true },
+    { "idProducto": 3, "formato": "KG", "cantidad": 2.5, "subtotalManual": 7000, "terminarBolsa": true, "motivoCierreBolsa": "Bolsa vacía al finalizar venta" },
     { "idProducto": 7, "formato": "BOLSA", "cantidad": 1 }
   ]
 }
 ```
   - Si `subtotalManual` difiere del precio de lista/promo, la diferencia (`>= 0`) se registra en `descuentoPromocion` para el reporte mensual.
-  - Si `formato === "KG"` y `terminarBolsa: true`, en la misma transacción ACID se descuenta como `AJUSTE_STOCK` (`MERMA_CIERRE_BOLSA`) el remanente de la bolsa abierta del lote FIFO más antiguo.
+  - Si `formato === "KG"` y `terminarBolsa: true`, en la misma transacción ACID se descuenta como `AJUSTE_STOCK` (`MERMA_CIERRE_BOLSA`) el remanente de la bolsa abierta del lote FIFO más antiguo con `motivoCierreBolsa` (o motivo por defecto auditable).
   - **201 Created:** devuelve `{ idVenta, idSucursal, fechaHora, vendedorNombre, total, costoFifoTotal, items: [{ idProducto, productoNombre, formato, cantidad, kgDescontados, precioAplicado, descuentoPromocion, subtotal }], ajustes }`. Publica evento Kafka `venta.registrada` (y `stock.ajustado` si corresponde).
 
 ### Consultar Ventas de Sucursal (`CU-25`)

@@ -31,7 +31,14 @@ interface CartLine {
   subtotalManual?: number;
   descuentoEst: number;
   terminarBolsa: boolean;
+  motivoCierreBolsa?: string;
 }
+
+const MOTIVOS_CIERRE_RAPIDOS = [
+  'Bolsa vacía al finalizar venta',
+  'Diferencia de pesaje',
+  'Rotura o pérdida',
+];
 
 export default function VenderScreen() {
   const { usuario } = useAuth();
@@ -47,6 +54,7 @@ export default function VenderScreen() {
   const [bolsasStr, setBolsasStr] = useState('1');
   const [precioEditStr, setPrecioEditStr] = useState('');
   const [terminarBolsaToggle, setTerminarBolsaToggle] = useState(false);
+  const [motivoCierreBolsa, setMotivoCierreBolsa] = useState('Bolsa vacía al finalizar venta');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [snackMsg, setSnackMsg] = useState<string | null>(null);
 
@@ -77,6 +85,7 @@ export default function VenderScreen() {
     setGramosStr('0');
     setBolsasStr('1');
     setTerminarBolsaToggle(false);
+    setMotivoCierreBolsa('Bolsa vacía al finalizar venta');
   }
 
   function applyQuickKg(totalKg: number) {
@@ -149,6 +158,11 @@ export default function VenderScreen() {
       return;
     }
 
+    if (terminarBolsaToggle && motivoCierreBolsa.trim().length < 3) {
+      setSnackMsg('Indicá el motivo de cierre de bolsa (mín. 3 caracteres) para auditoría.');
+      return;
+    }
+
     const descuentoEst = Math.max(0, Math.round((preview.subtotalLista - subtotalFinal) * 100) / 100);
     setCart((prev) => [
       ...prev,
@@ -161,6 +175,7 @@ export default function VenderScreen() {
         subtotalManual: subtotalFinal !== preview.subtotalCalculado ? subtotalFinal : undefined,
         descuentoEst,
         terminarBolsa: terminarBolsaToggle,
+        motivoCierreBolsa: terminarBolsaToggle ? motivoCierreBolsa.trim() : undefined,
       },
     ]);
     setSelectedId(null);
@@ -168,6 +183,7 @@ export default function VenderScreen() {
     setGramosStr('0');
     setBolsasStr('1');
     setTerminarBolsaToggle(false);
+    setMotivoCierreBolsa('Bolsa vacía al finalizar venta');
   }
 
   function removeCartIndex(idx: number) {
@@ -188,6 +204,9 @@ export default function VenderScreen() {
       cantidad: c.cantidad,
       subtotalManual: c.subtotalManual,
       terminarBolsa: c.terminarBolsa,
+      ...(c.terminarBolsa && c.motivoCierreBolsa
+        ? { motivoCierreBolsa: c.motivoCierreBolsa }
+        : {}),
     }));
     try {
       const venta = await registrarVenta(idSucursal, usuario?.nombre ?? 'Encargado', items);
@@ -314,20 +333,44 @@ export default function VenderScreen() {
               )}
 
               {formato === 'KG' && selectedProd.precioVentaKg != null ? (
-                <View style={[styles.toggleBox, terminarBolsaToggle && styles.toggleBoxActive]}>
-                  <View style={styles.flex1}>
-                    <Text variant="bodyLarge" style={styles.prodTitle}>
-                      Terminar bolsa
-                    </Text>
-                    <Text variant="bodySmall" style={styles.muted}>
-                      Cierra la bolsa abierta como merma
-                    </Text>
+                <View style={styles.cierreBolsaWrap}>
+                  <View style={[styles.toggleBox, terminarBolsaToggle && styles.toggleBoxActive]}>
+                    <View style={styles.flex1}>
+                      <Text variant="bodyLarge" style={styles.prodTitle}>
+                        Terminar bolsa
+                      </Text>
+                      <Text variant="bodySmall" style={styles.muted}>
+                        Cierra la bolsa abierta y registra merma auditada
+                      </Text>
+                    </View>
+                    <Switch
+                      value={terminarBolsaToggle}
+                      onValueChange={setTerminarBolsaToggle}
+                      color={COLORS.warnText}
+                    />
                   </View>
-                  <Switch
-                    value={terminarBolsaToggle}
-                    onValueChange={setTerminarBolsaToggle}
-                    color={COLORS.warnText}
-                  />
+                  {terminarBolsaToggle ? (
+                    <View style={styles.motivoCierreBox}>
+                      <TextInput
+                        label="Motivo de cierre de bolsa (obligatorio) *"
+                        value={motivoCierreBolsa}
+                        onChangeText={setMotivoCierreBolsa}
+                        mode="outlined"
+                        style={styles.input}
+                      />
+                      <View style={styles.chipsRow}>
+                        {MOTIVOS_CIERRE_RAPIDOS.map((m) => (
+                          <Chip
+                            key={m}
+                            selected={motivoCierreBolsa.trim() === m}
+                            onPress={() => setMotivoCierreBolsa(m)}
+                          >
+                            {m}
+                          </Chip>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
 
@@ -380,6 +423,11 @@ export default function VenderScreen() {
                           : `${line.kgDescontados} kg sueltos`}{' '}
                         · ${line.subtotal.toLocaleString('es-AR')}
                       </Text>
+                      {line.terminarBolsa && line.motivoCierreBolsa ? (
+                        <Text variant="bodySmall" style={styles.muted}>
+                          Motivo cierre: {line.motivoCierreBolsa}
+                        </Text>
+                      ) : null}
                     </View>
                     <Button compact textColor={COLORS.errText} onPress={() => removeCartIndex(idx)}>
                       Quitar
@@ -553,6 +601,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.warnText,
     backgroundColor: COLORS.warnBg,
   },
+  cierreBolsaWrap: { gap: 8 },
+  motivoCierreBox: { gap: 6 },
   cartItem: { gap: 6 },
   divider: { backgroundColor: COLORS.borderSubtle },
   totalText: { color: COLORS.primary, fontWeight: '700' },

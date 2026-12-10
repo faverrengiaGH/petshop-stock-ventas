@@ -67,6 +67,13 @@ interface StoreContextValue {
     cantidadKg: number,
     motivo: string,
   ) => Promise<AjusteStock>;
+  registrarAuditoriaStock: (params: {
+    idSucursal: number;
+    idProducto: number;
+    stockFisicoKg: number;
+    motivo: string;
+    idLote?: number;
+  }) => Promise<AjusteStock>;
   obtenerRemanenteBolsa: (
     idSucursal: number,
     idProducto: number,
@@ -241,9 +248,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSucursalData = useCallback(
     async (authToken: string, idSucursal: number) => {
-      const [stockRes, valRes] = await Promise.all([
+      const [stockRes, valRes, ajustesRes] = await Promise.all([
         api.listStock(authToken, idSucursal),
         api.getValorizacion(authToken, idSucursal),
+        api.listAjustes(authToken, idSucursal),
       ]);
       const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
         prod.lotes.map((l) => ({
@@ -254,6 +262,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       );
       setStock((prev) => [...prev.filter((s) => s.idSucursal !== idSucursal), ...stockRes]);
       setLotes((prev) => [...prev.filter((l) => l.idSucursal !== idSucursal), ...flatLotes]);
+      setAjustes((prev) =>
+        [...prev.filter((a) => a.idSucursal !== idSucursal), ...ajustesRes].sort((a, b) =>
+          b.fechaHora.localeCompare(a.fechaHora),
+        ),
+      );
       syncCatalogMetadata(stockRes);
     },
     [syncCatalogMetadata],
@@ -266,12 +279,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       if (usuario.rol === 'ENCARGADO' && usuario.idSucursal != null) {
         const idSuc = usuario.idSucursal;
-        const [prodRes, stockRes, valRes, ventasRes, gastosRes, anotRes, contRes] =
+        const [prodRes, stockRes, valRes, ventasRes, ajustesRes, gastosRes, anotRes, contRes] =
           await Promise.all([
             api.listProductos(token),
             api.listStock(token, idSuc),
             api.getValorizacion(token, idSuc),
             api.listVentas(token, idSuc),
+            api.listAjustes(token, idSuc),
             api.listGastos(token, idSuc),
             api.listAnotaciones(token, idSuc),
             api.listContactos(token, idSuc),
@@ -294,6 +308,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setStock(stockRes);
         setLotes(flatLotes);
         setVentas(ventasRes);
+        setAjustes(ajustesRes);
         setGastos(gastosRes);
         setAnotaciones(anotRes);
         setContactos(contRes);
@@ -312,10 +327,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const activas = sucRes.filter((s) => s.activa);
         const branchBundles = await Promise.all(
           activas.map(async (s) => {
-            const [stockRes, valRes, ventasRes, gastosRes] = await Promise.all([
+            const [stockRes, valRes, ventasRes, ajustesRes, gastosRes] = await Promise.all([
               api.listStock(token, s.idSucursal),
               api.getValorizacion(token, s.idSucursal),
               api.listVentas(token, s.idSucursal),
+              api.listAjustes(token, s.idSucursal),
               api.listGastos(token, s.idSucursal),
             ]);
             const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
@@ -325,7 +341,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 idProducto: prod.idProducto,
               })),
             );
-            return { stockRes, flatLotes, ventasRes, gastosRes };
+            return { stockRes, flatLotes, ventasRes, ajustesRes, gastosRes };
           }),
         );
 
@@ -335,6 +351,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setVentas(
           branchBundles
             .flatMap((b) => b.ventasRes)
+            .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
+        );
+        setAjustes(
+          branchBundles
+            .flatMap((b) => b.ajustesRes)
             .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
         );
         setGastos(branchBundles.flatMap((b) => b.gastosRes));
@@ -526,9 +547,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         idProducto,
         tipo: 'MERMA_CIERRE_BOLSA',
         cantidadKg,
-        motivo: motivo.trim() || 'Cierre de bolsa abierta',
+        motivo: motivo.trim(),
       });
-      setAjustes((prev) => [ajuste, ...prev]);
       await refreshSucursalData(token, idSucursal);
       return ajuste;
     }
@@ -582,10 +602,94 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       idProducto,
       productoNombre: prod.nombre,
       idLote: targetLote.idLote,
+      usuarioNombre: usuario?.nombre ?? 'Encargado',
       tipo: 'MERMA_CIERRE_BOLSA',
       cantidadKg,
+      stockVirtualKg: prod.cantidadDisponibleKg,
+      stockFisicoKg: Number(Math.max(0, prod.cantidadDisponibleKg - cantidadKg).toFixed(3)),
+      diferenciaKg: -cantidadKg,
       costoMerma,
-      motivo: motivo.trim() || 'Cierre de bolsa abierta',
+      impactoCosto: -costoMerma,
+      motivo: motivo.trim(),
+      fechaHora: new Date().toISOString(),
+    };
+    setAjustes((prev) => [ajuste, ...prev]);
+    return ajuste;
+  }
+
+  async function registrarAuditoriaStock(params: {
+    idSucursal: number;
+    idProducto: number;
+    stockFisicoKg: number;
+    motivo: string;
+    idLote?: number;
+  }): Promise<AjusteStock> {
+    if (!USE_MOCKS && token) {
+      const ajuste = await api.createAjuste(token, params.idSucursal, {
+        idProducto: params.idProducto,
+        tipo: 'AUDITORIA_INVENTARIO',
+        stockFisicoKg: params.stockFisicoKg,
+        motivo: params.motivo.trim(),
+        ...(params.idLote ? { idLote: params.idLote } : {}),
+      });
+      await refreshSucursalData(token, params.idSucursal);
+      return ajuste;
+    }
+
+    const prod = stock.find(
+      (s) => s.idSucursal === params.idSucursal && s.idProducto === params.idProducto,
+    );
+    if (!prod) throw new Error('Producto no encontrado.');
+    const diff = Number((params.stockFisicoKg - prod.cantidadDisponibleKg).toFixed(3));
+    if (Math.abs(diff) < 1e-6) {
+      throw new Error('El stock físico coincide con el stock virtual; no hay diferencia.');
+    }
+
+    const prodLotes = lotes
+      .filter((l) => l.idSucursal === params.idSucursal && l.idProducto === params.idProducto)
+      .sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso) || a.idLote - b.idLote);
+    const targetLote =
+      (params.idLote ? prodLotes.find((l) => l.idLote === params.idLote) : null) ??
+      (diff < 0 ? prodLotes.find((l) => l.cantidadRestanteKg > 0) : prodLotes[prodLotes.length - 1]);
+    if (!targetLote) throw new Error('No hay lotes registrados para este producto.');
+
+    const absKg = Math.abs(diff);
+    const valor = Number((absKg * targetLote.precioCompraKg).toFixed(2));
+
+    setLotes((prev) =>
+      prev.map((l) =>
+        l.idLote === targetLote.idLote
+          ? { ...l, cantidadRestanteKg: Number(Math.max(0, l.cantidadRestanteKg + diff).toFixed(3)) }
+          : l,
+      ),
+    );
+    setStock((prev) =>
+      prev.map((s) => {
+        if (s.idSucursal !== params.idSucursal || s.idProducto !== params.idProducto) return s;
+        const updated = {
+          ...s,
+          cantidadDisponibleKg: params.stockFisicoKg,
+          bolsasEquivalentes: Number((params.stockFisicoKg / s.pesoBolsaKg).toFixed(2)),
+        };
+        return { ...updated, estadoStock: computeEstado(updated) };
+      }),
+    );
+
+    const ajuste: AjusteStock = {
+      idAjuste: Math.max(0, ...ajustes.map((a) => a.idAjuste)) + 1,
+      idSucursal: params.idSucursal,
+      idProducto: params.idProducto,
+      productoNombre: prod.nombre,
+      idLote: targetLote.idLote,
+      usuarioNombre: usuario?.nombre ?? 'Usuario',
+      tipo: 'AUDITORIA_INVENTARIO',
+      cantidadKg: absKg,
+      stockVirtualKg: prod.cantidadDisponibleKg,
+      stockFisicoKg: params.stockFisicoKg,
+      diferenciaKg: diff,
+      costoMerma: diff < 0 ? valor : 0,
+      impactoCosto: diff < 0 ? -valor : valor,
+      motivo: params.motivo.trim(),
       fechaHora: new Date().toISOString(),
     };
     setAjustes((prev) => [ajuste, ...prev]);
@@ -1188,6 +1292,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         registrarCategoria,
         registrarVenta,
         terminarBolsa,
+        registrarAuditoriaStock,
         obtenerRemanenteBolsa,
         ingresarLote,
         crearProductoEnSucursal,
