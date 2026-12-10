@@ -27,8 +27,31 @@ const ventaItemSchema = z.object({
 });
 
 const createVentaSchema = z.object({
+  metodoPago: z.enum(['EFECTIVO', 'TRANSFERENCIA', 'DEBITO', 'CREDITO']).default('EFECTIVO'),
   items: z.array(ventaItemSchema).min(1, 'Agregá al menos un producto a la venta.'),
 });
+
+const anularVentaSchema = z.object({
+  motivo: z
+    .string()
+    .trim()
+    .min(3, 'El motivo de anulación es obligatorio (mín. 3 caracteres).')
+    .max(255),
+});
+
+const editVentaSchema = z
+  .object({
+    metodoPago: z.enum(['EFECTIVO', 'TRANSFERENCIA', 'DEBITO', 'CREDITO']).optional(),
+    totalManual: z.number().positive('El total debe ser mayor a cero.').optional(),
+    motivo: z
+      .string()
+      .trim()
+      .min(3, 'El motivo de edición es obligatorio (mín. 3 caracteres).')
+      .max(255),
+  })
+  .refine((d) => d.metodoPago !== undefined || d.totalManual !== undefined, {
+    message: 'Debés modificar el método de pago o el total de la venta.',
+  });
 
 const listVentasQuerySchema = z.object({
   desde: z
@@ -87,7 +110,12 @@ function serializeVenta(v: {
   idSucursal: number;
   fechaHora: Date;
   total: Prisma.Decimal;
+  metodoPago: 'EFECTIVO' | 'TRANSFERENCIA' | 'DEBITO' | 'CREDITO';
+  anulada: boolean;
+  fechaAnulacion: Date | null;
+  motivoAnulacion: string | null;
   usuario: { nombre: string };
+  usuarioAnulacion?: { nombre: string } | null;
   detalles: {
     idProducto: number;
     formato: 'BOLSA' | 'KG';
@@ -123,6 +151,11 @@ function serializeVenta(v: {
     fechaHora: v.fechaHora.toISOString(),
     vendedorNombre: v.usuario.nombre,
     total: Number(v.total),
+    metodoPago: v.metodoPago,
+    anulada: v.anulada,
+    fechaAnulacion: v.fechaAnulacion ? v.fechaAnulacion.toISOString() : null,
+    motivoAnulacion: v.motivoAnulacion ?? null,
+    usuarioAnulacionNombre: v.usuarioAnulacion?.nombre ?? null,
     costoFifoTotal: Number(costoFifoTotal.toDecimalPlaces(2)),
     items,
   };
@@ -132,7 +165,7 @@ export const ventasRouter = Router();
 
 // CU-03: Registrar venta en transacción ACID con consumo FIFO estricto (exclusivo ENCARGADO)
 ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) => {
-  const { items } = createVentaSchema.parse(req.body);
+  const { metodoPago, items } = createVentaSchema.parse(req.body);
   const auth = req.auth!;
   if (auth.idSucursal == null) {
     throw new HttpError(403, 'SIN_SUCURSAL', 'Tu cuenta no tiene una sucursal asignada.');
@@ -399,6 +432,7 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
         idSucursal,
         idUsuario: auth.idUsuario,
         total: totalVenta,
+        metodoPago,
       },
     });
 
@@ -485,6 +519,11 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
       fechaHora: venta.fechaHora.toISOString(),
       vendedorNombre: vendedor?.nombre ?? '',
       total: Number(venta.total),
+      metodoPago: venta.metodoPago,
+      anulada: venta.anulada,
+      fechaAnulacion: null,
+      motivoAnulacion: null,
+      usuarioAnulacionNombre: null,
       costoFifoTotal: Number(costoFifoTotal.toDecimalPlaces(2)),
       items: preparedDetalles.map((d) => ({
         idProducto: d.idProducto,
@@ -559,6 +598,7 @@ sucursalVentasRouter.get('/:idSucursal/ventas', requireAuth, async (req, res) =>
       where,
       include: {
         usuario: { select: { nombre: true } },
+        usuarioAnulacion: { select: { nombre: true } },
         detalles: {
           include: {
             producto: { select: { nombre: true, pesoBolsaKg: true } },
@@ -599,6 +639,7 @@ sucursalVentasRouter.get('/:idSucursal/ventas/:idVenta', requireAuth, async (req
     },
     include: {
       usuario: { select: { nombre: true } },
+      usuarioAnulacion: { select: { nombre: true } },
       detalles: {
         include: {
           producto: { select: { nombre: true, pesoBolsaKg: true } },
@@ -614,4 +655,235 @@ sucursalVentasRouter.get('/:idSucursal/ventas/:idVenta', requireAuth, async (req
   }
 
   res.status(200).json(serializeVenta(venta));
+});
+
+// Anulación de venta en transacción ACID (restaura lotes FIFO y stock sucursal con motivo obligatorio)
+sucursalVentasRouter.post('/:idSucursal/ventas/:idVenta/anular', requireAuth, async (req, res) => {
+  const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
+  const idVenta = positiveIdSchema.parse(req.params.idVenta);
+  const { motivo } = anularVentaSchema.parse(req.body);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
+
+  const anulada = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<
+      { idVenta: number; anulada: number | boolean; total: Prisma.Decimal | string; metodoPago: string }[]
+    >(Prisma.sql`
+      SELECT v.id_venta AS idVenta, v.anulada AS anulada, v.total AS total, v.metodo_pago AS metodoPago
+      FROM VENTA v
+      INNER JOIN SUCURSAL s ON s.id_sucursal = v.id_sucursal
+      WHERE v.id_venta = ${idVenta}
+        AND v.id_sucursal = ${idSucursal}
+        AND s.id_organizacion = ${auth.idOrganizacion}
+      FOR UPDATE
+    `);
+
+    if (locked.length === 0) {
+      throw new HttpError(404, 'VENTA_NO_ENCONTRADA', 'La venta indicada no existe en esta sucursal.');
+    }
+    if (Boolean(locked[0]!.anulada)) {
+      throw new HttpError(409, 'VENTA_YA_ANULADA', 'Esta venta ya fue anulada previamente.');
+    }
+
+    const detalles = await tx.detalleVenta.findMany({
+      where: { idVenta },
+      include: {
+        consumos: { select: { idLote: true, cantidadConsumidaKg: true } },
+      },
+    });
+
+    const restoreByLote = new Map<number, Prisma.Decimal>();
+    const restoreByProducto = new Map<number, Prisma.Decimal>();
+    for (const det of detalles) {
+      for (const c of det.consumos) {
+        restoreByLote.set(
+          c.idLote,
+          (restoreByLote.get(c.idLote) ?? new Prisma.Decimal(0)).plus(c.cantidadConsumidaKg),
+        );
+        restoreByProducto.set(
+          det.idProducto,
+          (restoreByProducto.get(det.idProducto) ?? new Prisma.Decimal(0)).plus(
+            c.cantidadConsumidaKg,
+          ),
+        );
+      }
+    }
+
+    for (const [idLote, kg] of restoreByLote.entries()) {
+      await tx.lote.update({
+        where: { idLote },
+        data: { cantidadRestanteKg: { increment: kg } },
+      });
+    }
+
+    for (const [idProducto, kg] of restoreByProducto.entries()) {
+      await tx.stockSucursal.update({
+        where: { idSucursal_idProducto: { idSucursal, idProducto } },
+        data: { cantidadDisponibleKg: { increment: kg } },
+      });
+    }
+
+    const updated = await tx.venta.update({
+      where: { idVenta },
+      data: {
+        anulada: true,
+        fechaAnulacion: new Date(),
+        motivoAnulacion: motivo,
+        idUsuarioAnulacion: auth.idUsuario,
+      },
+      include: {
+        usuario: { select: { nombre: true } },
+        usuarioAnulacion: { select: { nombre: true } },
+        detalles: {
+          include: {
+            producto: { select: { nombre: true, pesoBolsaKg: true } },
+            consumos: { select: { cantidadConsumidaKg: true, costoUnitarioKg: true } },
+          },
+          orderBy: { idDetalle: 'asc' },
+        },
+      },
+    });
+
+    await tx.auditoriaVenta.create({
+      data: {
+        idSucursal,
+        idVenta,
+        idUsuario: auth.idUsuario,
+        accion: 'ANULACION',
+        motivo,
+        resumenAnterior: `${locked[0]!.metodoPago} · $${Number(locked[0]!.total).toLocaleString('es-AR')}`,
+        resumenNuevo: 'ANULADA',
+      },
+    });
+
+    return updated;
+  });
+
+  res.status(200).json(serializeVenta(anulada));
+});
+
+// Edición auditable de venta (método de pago y/o total manual con motivo obligatorio)
+sucursalVentasRouter.patch('/:idSucursal/ventas/:idVenta', requireAuth, async (req, res) => {
+  const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
+  const idVenta = positiveIdSchema.parse(req.params.idVenta);
+  const { metodoPago, totalManual, motivo } = editVentaSchema.parse(req.body);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
+
+  const editada = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<
+      { idVenta: number; anulada: number | boolean; total: Prisma.Decimal | string; metodoPago: string }[]
+    >(Prisma.sql`
+      SELECT v.id_venta AS idVenta, v.anulada AS anulada, v.total AS total, v.metodo_pago AS metodoPago
+      FROM VENTA v
+      INNER JOIN SUCURSAL s ON s.id_sucursal = v.id_sucursal
+      WHERE v.id_venta = ${idVenta}
+        AND v.id_sucursal = ${idSucursal}
+        AND s.id_organizacion = ${auth.idOrganizacion}
+      FOR UPDATE
+    `);
+
+    if (locked.length === 0) {
+      throw new HttpError(404, 'VENTA_NO_ENCONTRADA', 'La venta indicada no existe en esta sucursal.');
+    }
+    if (Boolean(locked[0]!.anulada)) {
+      throw new HttpError(409, 'VENTA_ANULADA_NO_EDITABLE', 'No se puede editar una venta anulada.');
+    }
+
+    const oldTotal = new Prisma.Decimal(locked[0]!.total);
+    const newTotal =
+      totalManual !== undefined ? new Prisma.Decimal(totalManual).toDecimalPlaces(2) : oldTotal;
+    const newMetodo = (metodoPago ?? locked[0]!.metodoPago) as
+      | 'EFECTIVO'
+      | 'TRANSFERENCIA'
+      | 'DEBITO'
+      | 'CREDITO';
+
+    if (totalManual !== undefined && !newTotal.equals(oldTotal)) {
+      const primerDetalle = await tx.detalleVenta.findFirst({
+        where: { idVenta },
+        orderBy: { idDetalle: 'asc' },
+      });
+      if (primerDetalle) {
+        const delta = newTotal.minus(oldTotal);
+        await tx.detalleVenta.update({
+          where: { idDetalle: primerDetalle.idDetalle },
+          data: {
+            subtotal: Prisma.Decimal.max(
+              new Prisma.Decimal(0.01),
+              primerDetalle.subtotal.plus(delta).toDecimalPlaces(2),
+            ),
+          },
+        });
+      }
+    }
+
+    const updated = await tx.venta.update({
+      where: { idVenta },
+      data: {
+        metodoPago: newMetodo,
+        total: newTotal,
+      },
+      include: {
+        usuario: { select: { nombre: true } },
+        usuarioAnulacion: { select: { nombre: true } },
+        detalles: {
+          include: {
+            producto: { select: { nombre: true, pesoBolsaKg: true } },
+            consumos: { select: { cantidadConsumidaKg: true, costoUnitarioKg: true } },
+          },
+          orderBy: { idDetalle: 'asc' },
+        },
+      },
+    });
+
+    await tx.auditoriaVenta.create({
+      data: {
+        idSucursal,
+        idVenta,
+        idUsuario: auth.idUsuario,
+        accion: 'EDICION',
+        motivo,
+        resumenAnterior: `${locked[0]!.metodoPago} · $${Number(oldTotal).toLocaleString('es-AR')}`,
+        resumenNuevo: `${newMetodo} · $${Number(newTotal).toLocaleString('es-AR')}`,
+      },
+    });
+
+    return updated;
+  });
+
+  res.status(200).json(serializeVenta(editada));
+});
+
+// Log auditable de ediciones y anulaciones de ventas por sucursal
+sucursalVentasRouter.get('/:idSucursal/auditoria-ventas', requireAuth, async (req, res) => {
+  const idSucursal = positiveIdSchema.parse(req.params.idSucursal);
+  const auth = req.auth!;
+  await assertSucursalAccess(auth, idSucursal);
+
+  const rows = await prisma.auditoriaVenta.findMany({
+    where: {
+      idSucursal,
+      sucursal: { idOrganizacion: auth.idOrganizacion },
+    },
+    include: {
+      usuario: { select: { nombre: true } },
+    },
+    orderBy: [{ fechaHora: 'desc' }, { idAuditoria: 'desc' }],
+    take: 150,
+  });
+
+  res.status(200).json(
+    rows.map((r) => ({
+      idAuditoria: r.idAuditoria,
+      idSucursal: r.idSucursal,
+      idVenta: r.idVenta,
+      usuarioNombre: r.usuario.nombre,
+      accion: r.accion,
+      motivo: r.motivo,
+      resumenAnterior: r.resumenAnterior,
+      resumenNuevo: r.resumenNuevo,
+      fechaHora: r.fechaHora.toISOString(),
+    })),
+  );
 });

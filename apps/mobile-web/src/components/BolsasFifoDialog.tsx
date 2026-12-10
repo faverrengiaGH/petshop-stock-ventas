@@ -330,11 +330,41 @@ export function BolsasFifoDialog({ visible, producto, lotes, onDismiss, onAdjust
                         </View>
 
                         <View style={styles.loteFooter}>
-                          <Text variant="bodySmall" style={[styles.muted, styles.flex1]}>
-                            Ingreso: {l.fechaIngreso}
-                            {l.esStockInicial ? ' · Stock inicial' : ''} · De{' '}
-                            {l.cantidadIngresadaKg.toFixed(2)} kg
-                          </Text>
+                          <View style={styles.flex1}>
+                            <Text variant="bodySmall" style={styles.muted}>
+                              Ingreso: {l.fechaIngreso}
+                              {l.esStockInicial ? ' · Stock inicial' : ''} · De{' '}
+                              {l.cantidadIngresadaKg.toFixed(2)} kg
+                            </Text>
+                            {l.fechaVencimiento ? (() => {
+                              const diffDays = Math.ceil(
+                                (new Date(`${l.fechaVencimiento}T00:00:00`).getTime() - Date.now()) /
+                                  86400000,
+                              );
+                              const vencido = diffDays < 0;
+                              const proximo = !vencido && diffDays <= 30;
+                              return (
+                                <Text
+                                  variant="bodySmall"
+                                  style={[
+                                    styles.tabular,
+                                    vencido
+                                      ? styles.expErrText
+                                      : proximo
+                                        ? styles.expWarnText
+                                        : styles.muted,
+                                  ]}
+                                >
+                                  Vence: {l.fechaVencimiento}
+                                  {vencido
+                                    ? ' (Vencido)'
+                                    : proximo
+                                      ? ` (Próximo a vencer · ${diffDays}d)`
+                                      : ''}
+                                </Text>
+                              );
+                            })() : null}
+                          </View>
                           <Button
                             compact
                             mode="text"
@@ -442,6 +472,14 @@ const styles = StyleSheet.create({
   errText: {
     color: COLORS.errText,
     fontWeight: '600',
+  },
+  expErrText: {
+    color: COLORS.errText,
+    fontWeight: '700',
+  },
+  expWarnText: {
+    color: COLORS.warnText,
+    fontWeight: '700',
   },
   loteFooter: {
     flexDirection: 'row',
