@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +15,7 @@ export default function AnotacionesScreen() {
   const {
     anotaciones,
     contactos,
+    stock,
     crearAnotacion,
     editarAnotacion,
     eliminarAnotacion,
@@ -36,6 +38,19 @@ export default function AnotacionesScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
+
+  const avisosBajoStock = useMemo(
+    () =>
+      stock
+        .filter(
+          (s) =>
+            s.idSucursal === idSucursal &&
+            s.activo &&
+            (s.estadoStock === 'BAJO' || s.estadoStock === 'AGOTADO'),
+        )
+        .sort((a, b) => a.cantidadDisponibleKg - b.cantidadDisponibleKg),
+    [stock, idSucursal],
+  );
 
   const listaNotas = useMemo(
     () =>
@@ -116,6 +131,56 @@ export default function AnotacionesScreen() {
 
         {tab === 'NOTAS' ? (
           <>
+            {avisosBajoStock.length > 0 ? (
+              <Card mode="outlined" style={styles.card}>
+                <Card.Content style={styles.content}>
+                  <Text variant="titleMedium" style={styles.alertHeading}>
+                    Avisos automáticos de bajo stock ({avisosBajoStock.length})
+                  </Text>
+                  <Text variant="bodySmall" style={styles.muted}>
+                    Desaparecen automáticamente cuando reponés stock por encima del mínimo.
+                  </Text>
+                  {avisosBajoStock.map((p) => {
+                    const agotado = p.estadoStock === 'AGOTADO';
+                    return (
+                      <View
+                        key={`alert-${p.idProducto}`}
+                        style={[styles.alertRow, agotado && styles.alertRowErr]}
+                      >
+                        <MaterialCommunityIcons
+                          name={agotado ? 'alert-circle-outline' : 'alert-outline'}
+                          size={18}
+                          color={agotado ? COLORS.errText : COLORS.warnText}
+                        />
+                        <View style={styles.flex1}>
+                          <Text
+                            variant="bodyMedium"
+                            style={{
+                              color: agotado ? COLORS.errText : COLORS.warnText,
+                              fontWeight: '700',
+                            }}
+                          >
+                            {p.nombre} ({p.pesoBolsaKg} kg)
+                          </Text>
+                          <Text variant="bodySmall" style={styles.muted}>
+                            Disponible: {p.cantidadDisponibleKg.toFixed(1)} kg · Mínimo:{' '}
+                            {p.stockMinimoKg} kg
+                          </Text>
+                        </View>
+                        <Button
+                          compact
+                          mode="outlined"
+                          onPress={() => router.push('/(encargado)/ingresar-lote')}
+                        >
+                          Reponer
+                        </Button>
+                      </View>
+                    );
+                  })}
+                </Card.Content>
+              </Card>
+            ) : null}
+
             <Card mode="outlined" style={styles.card}>
               <Card.Content style={styles.content}>
                 <Text variant="titleMedium" style={styles.title}>
@@ -279,4 +344,20 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   rowActions: { flexDirection: 'row', gap: 4 },
   rowEnd: { alignItems: 'flex-end' },
+  flex1: { flex: 1 },
+  alertHeading: { color: COLORS.warnText, fontWeight: '700' },
+  alertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.warnBg,
+    borderColor: COLORS.warnText,
+    borderWidth: 1,
+    borderRadius: 6,
+    padding: 8,
+  },
+  alertRowErr: {
+    backgroundColor: COLORS.errBg,
+    borderColor: COLORS.errText,
+  },
 });
