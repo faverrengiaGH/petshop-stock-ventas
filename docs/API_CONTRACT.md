@@ -194,7 +194,8 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
 ---
 
 ## 7. Reportes y Alertas (`CU-07`, `CU-14`, `CU-20`, `CU-21`, `CU-22`)
-- `GET /sucursales/:idSucursal/reportes/mensual?periodo=AAAA-MM` (`CU-07`): total facturado, top 5 por cantidad/monto, ganancia FIFO, mermas, gastos fijos y comparativo mes anterior.
-- `GET /admin/reportes/consolidado?periodo=AAAA-MM` (`CU-14`, `CU-20`, `CU-21`, `CU-22`, exclusivo `ADMINISTRADOR`):
-  - Devuelve `ventasPorSucursal`, `totalVentas`, `topProductosPorCantidad`, `topProductosPorMonto`, `gastosPorSucursal`, `totalGastos`, `rentabilidadNetaPorSucursal` y `rentabilidadNetaTotal`.
-- `GET /admin/alertas?resuelta=false` → alertas activas generadas por los consumers de Kafka (`stock.bajo`, rentabilidad negativa).
+- `GET /sucursales/:idSucursal/reportes/mensual?periodo=AAAA-MM` (o `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`, `CU-07`): total facturado, costo FIFO de compras, ganancia bruta, `margenBrutoPorcentaje`, mermas, gastos fijos y `gastosPorConcepto`, rentabilidad neta, `margenNetoPorcentaje`, top 5 por cantidad/monto y comparativo mes anterior (cuando se filtra por `periodo`).
+- `GET /admin/reportes/consolidado?periodo=AAAA-MM` (o `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`, opcional `&idSucursal=N`, `CU-14`, `CU-20`, `CU-21`, `CU-22`, exclusivo `ADMINISTRADOR`):
+  - Devuelve `ventasPorSucursal`, `totalVentas`, `costoFifoTotal`, `gananciaBrutaTotal`, `margenBrutoPorcentaje`, `topProductosPorCantidad`, `topProductosPorMonto`, `gastosPorSucursal`, `gastosPorConcepto`, `totalGastos`, `totalMermas`, `rentabilidadNetaPorSucursal`, `rentabilidadNetaTotal` y `margenNetoPorcentaje`.
+- `GET /admin/alertas?resuelta=false` → alertas activas de toda la organización (`stock.bajo`, rentabilidad negativa).
+- `GET /sucursales/:idSucursal/alertas?resuelta=false` → alertas activas de una sucursal (accesible para `ENCARGADO` de esa sucursal y `ADMINISTRADOR`, usado para avisos automáticos en Anotaciones).

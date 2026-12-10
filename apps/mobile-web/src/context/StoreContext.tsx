@@ -154,8 +154,13 @@ interface StoreContextValue {
   eliminarAnotacion: (idAnotacion: number) => Promise<void>;
 
   // Reportes server-side
-  obtenerReporteMensual: (idSucursal: number, periodo: string) => Promise<ReporteMensual | null>;
-  obtenerReporteConsolidado: (periodo: string) => Promise<ReporteConsolidado | null>;
+  obtenerReporteMensual: (
+    idSucursal: number,
+    params: string | { periodo?: string; desde?: string; hasta?: string },
+  ) => Promise<ReporteMensual | null>;
+  obtenerReporteConsolidado: (
+    params: string | { periodo?: string; desde?: string; hasta?: string; idSucursal?: number },
+  ) => Promise<ReporteConsolidado | null>;
 
   // Admin
   crearSucursal: (nombre: string, direccion: string) => Promise<void>;
@@ -268,10 +273,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSucursalData = useCallback(
     async (authToken: string, idSucursal: number) => {
-      const [stockRes, valRes, ajustesRes] = await Promise.all([
+      const [stockRes, valRes, ajustesRes, alertasRes] = await Promise.all([
         api.listStock(authToken, idSucursal),
         api.getValorizacion(authToken, idSucursal),
         api.listAjustes(authToken, idSucursal),
+        api.listAlertasSucursal(authToken, idSucursal).catch(() => []),
       ]);
       const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
         prod.lotes.map((l) => ({
@@ -287,6 +293,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           b.fechaHora.localeCompare(a.fechaHora),
         ),
       );
+      setAlertasFromApi((prev) => [
+        ...prev.filter((a) => a.idSucursal !== idSucursal),
+        ...alertasRes,
+      ]);
       syncCatalogMetadata(stockRes);
     },
     [syncCatalogMetadata],
@@ -309,6 +319,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           gastosRes,
           anotRes,
           contRes,
+          alertasRes,
         ] = await Promise.all([
           api.listProductos(token),
           api.listConceptosGasto(token),
@@ -319,6 +330,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           api.listGastos(token, idSuc),
           api.listAnotaciones(token, idSuc),
           api.listContactos(token, idSuc),
+          api.listAlertasSucursal(token, idSuc).catch(() => []),
         ]);
         const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
           prod.lotes.map((l) => ({
@@ -343,6 +355,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setGastos(gastosRes);
         setAnotaciones(anotRes);
         setContactos(contRes);
+        setAlertasFromApi(alertasRes);
         syncCatalogMetadata([...prodRes, ...stockRes]);
       } else if (usuario.rol === 'ADMINISTRADOR') {
         const [sucRes, encRes, prodRes, conceptosRes, alertasRes] = await Promise.all([
@@ -1193,22 +1206,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setContactos((prev) => prev.filter((c) => c.idContacto !== idContacto));
   }
 
-  async function obtenerReporteMensual(
-    idSucursal: number,
-    periodo: string,
-  ): Promise<ReporteMensual | null> {
-    if (!USE_MOCKS && token) {
-      return api.getReporteMensual(token, idSucursal, periodo);
-    }
-    return null;
-  }
+  const obtenerReporteMensual = useCallback(
+    async (
+      idSucursal: number,
+      params: string | { periodo?: string; desde?: string; hasta?: string },
+    ): Promise<ReporteMensual | null> => {
+      if (!USE_MOCKS && token) {
+        return api.getReporteMensual(token, idSucursal, params);
+      }
+      return null;
+    },
+    [token],
+  );
 
-  async function obtenerReporteConsolidado(periodo: string): Promise<ReporteConsolidado | null> {
-    if (!USE_MOCKS && token) {
-      return api.getReporteConsolidado(token, periodo);
-    }
-    return null;
-  }
+  const obtenerReporteConsolidado = useCallback(
+    async (
+      params: string | { periodo?: string; desde?: string; hasta?: string; idSucursal?: number },
+    ): Promise<ReporteConsolidado | null> => {
+      if (!USE_MOCKS && token) {
+        return api.getReporteConsolidado(token, params);
+      }
+      return null;
+    },
+    [token],
+  );
 
   async function crearSucursal(nombre: string, direccion: string) {
     if (!USE_MOCKS && token) {

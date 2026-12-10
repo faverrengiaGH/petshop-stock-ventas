@@ -31,24 +31,30 @@ export function emptyMetrics(): SucursalMetrics {
   };
 }
 
-export async function aggregatePeriodo(idSucursales: number[], periodo: string) {
+export async function aggregateRange(
+  idSucursales: number[],
+  range: { start: Date; endExclusive: Date; periodos: string[] },
+) {
   const bySucursal = new Map<number, SucursalMetrics>();
   for (const id of idSucursales) {
     bySucursal.set(id, emptyMetrics());
   }
   const byProducto = new Map<number, ProductAgg>();
+  const gastosPorConceptoMap = new Map<string, Prisma.Decimal>();
 
   if (idSucursales.length === 0) {
-    return { bySucursal, byProducto };
+    return {
+      bySucursal,
+      byProducto,
+      gastosPorConcepto: [] as { concepto: string; monto: number }[],
+    };
   }
-
-  const { start, endExclusive } = getArgentinaMonthRangeUtc(periodo);
 
   const [ventas, ajustes, gastos] = await Promise.all([
     prisma.venta.findMany({
       where: {
         idSucursal: { in: idSucursales },
-        fechaHora: { gte: start, lt: endExclusive },
+        fechaHora: { gte: range.start, lt: range.endExclusive },
       },
       include: {
         detalles: {
@@ -62,7 +68,7 @@ export async function aggregatePeriodo(idSucursales: number[], periodo: string) 
     prisma.ajusteStock.findMany({
       where: {
         idSucursal: { in: idSucursales },
-        fechaHora: { gte: start, lt: endExclusive },
+        fechaHora: { gte: range.start, lt: range.endExclusive },
       },
       include: {
         lote: { select: { precioCompraKg: true } },
@@ -71,7 +77,10 @@ export async function aggregatePeriodo(idSucursales: number[], periodo: string) 
     prisma.gastoFijo.findMany({
       where: {
         idSucursal: { in: idSucursales },
-        periodo,
+        periodo: { in: range.periodos },
+      },
+      include: {
+        concepto: { select: { nombre: true } },
       },
     }),
   ]);
@@ -128,9 +137,24 @@ export async function aggregatePeriodo(idSucursales: number[], periodo: string) 
     const m = bySucursal.get(g.idSucursal);
     if (!m) continue;
     m.totalGastosFijos = m.totalGastosFijos.plus(g.monto);
+    const conceptoKey = g.concepto?.nombre ?? g.descripcion;
+    const prev = gastosPorConceptoMap.get(conceptoKey) ?? new Prisma.Decimal(0);
+    gastosPorConceptoMap.set(conceptoKey, prev.plus(g.monto));
   }
 
-  return { bySucursal, byProducto };
+  const gastosPorConcepto = Array.from(gastosPorConceptoMap.entries())
+    .map(([concepto, monto]) => ({
+      concepto,
+      monto: Number(monto.toDecimalPlaces(2)),
+    }))
+    .sort((a, b) => b.monto - a.monto || a.concepto.localeCompare(b.concepto));
+
+  return { bySucursal, byProducto, gastosPorConcepto };
+}
+
+export async function aggregatePeriodo(idSucursales: number[], periodo: string) {
+  const { start, endExclusive } = getArgentinaMonthRangeUtc(periodo);
+  return aggregateRange(idSucursales, { start, endExclusive, periodos: [periodo] });
 }
 
 export function summarizeBranchMetrics(m: SucursalMetrics) {
@@ -145,15 +169,24 @@ export function summarizeBranchMetrics(m: SucursalMetrics) {
     .minus(totalGastosFijos)
     .toDecimalPlaces(2);
 
+  const margenBrutoPorcentaje = totalFacturado.gt(0)
+    ? Number(gananciaBrutaFifo.div(totalFacturado).mul(100).toDecimalPlaces(2))
+    : null;
+  const margenNetoPorcentaje = totalFacturado.gt(0)
+    ? Number(rentabilidadNeta.div(totalFacturado).mul(100).toDecimalPlaces(2))
+    : null;
+
   return {
     cantidadVentas: m.cantidadVentas,
     totalFacturado: Number(totalFacturado),
     totalDescuentosPromocion: Number(totalDescuentosPromocion),
     costoFifoTotal: Number(costoFifoTotal),
     gananciaBrutaFifo: Number(gananciaBrutaFifo),
+    margenBrutoPorcentaje,
     totalMermas: Number(totalMermas),
     totalGastosFijos: Number(totalGastosFijos),
     rentabilidadNeta: Number(rentabilidadNeta),
+    margenNetoPorcentaje,
     _raw: {
       totalFacturado,
       totalDescuentosPromocion,
