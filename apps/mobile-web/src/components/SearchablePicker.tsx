@@ -89,11 +89,27 @@ export function SearchablePicker({
           <Dialog.Title style={styles.title}>{label}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <Searchbar
-              placeholder="Buscar..."
+              placeholder={allowCreate ? 'Buscar o escribir para crear nueva...' : 'Buscar...'}
               value={query}
               onChangeText={setQuery}
               style={styles.search}
             />
+            {allowCreate && query.trim().length > 0 && !exactMatch && onCreateNew ? (
+              <Button
+                mode="contained"
+                icon="plus"
+                onPress={handleCreate}
+                contentStyle={styles.createBtn}
+                style={styles.createWrap}
+              >
+                Crear "{query.trim()}"
+              </Button>
+            ) : null}
+            {allowCreate && query.trim().length === 0 && onCreateNew ? (
+              <Text variant="bodySmall" style={styles.createHint}>
+                ¿No está en la lista? Escribí el nombre arriba para crearla al instante.
+              </Text>
+            ) : null}
             <ScrollView style={styles.listScroll} keyboardShouldPersistTaps="handled">
               {filtered.map((opt) => (
                 <List.Item
@@ -115,17 +131,6 @@ export function SearchablePicker({
                 <Text variant="bodyMedium" style={styles.empty}>
                   Sin resultados.
                 </Text>
-              ) : null}
-              {allowCreate && query.trim().length > 0 && !exactMatch && onCreateNew ? (
-                <Button
-                  mode="outlined"
-                  icon="plus"
-                  onPress={handleCreate}
-                  contentStyle={styles.createBtn}
-                  style={styles.createWrap}
-                >
-                  Crear "{query.trim()}"
-                </Button>
               ) : null}
             </ScrollView>
           </Dialog.Content>
@@ -150,6 +155,7 @@ const styles = StyleSheet.create({
   listScroll: { maxHeight: 280 },
   item: { minHeight: 52 },
   empty: { color: COLORS.mutedText, paddingVertical: 12, textAlign: 'center' },
-  createWrap: { marginTop: 8, borderColor: COLORS.primary },
+  createHint: { color: COLORS.primary, fontWeight: '600' },
+  createWrap: { marginTop: 2 },
   createBtn: { minHeight: 48 },
 });

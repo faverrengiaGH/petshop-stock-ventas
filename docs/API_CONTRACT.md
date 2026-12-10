@@ -104,6 +104,8 @@ Devuelve los datos del usuario autenticado, su organización y sucursal (si apli
   - **Regla `RN-06-2`:** rechaza con `409` (`PRECIO_MENOR_AL_COSTO`) si el precio efectivo por kg (incluyendo descuento promocional) es menor al `precioCompraKg` del lote más reciente.
 - `POST /sucursales/:idSucursal/stock/:idProducto/baja` (`CU-09`)
   - **Body:** `{ "confirmado": boolean }` (baja lógica en `STOCK_SUCURSAL.activo = false`).
+- `POST /sucursales/:idSucursal/stock/:idProducto/reactivar` (`CU-09`)
+  - Reactiva un producto dado de baja lógica en esa sucursal (`STOCK_SUCURSAL.activo = true`) y re-evalúa alertas de stock bajo.
 
 ### Ingreso de Mercadería / Stock Inicial (`CU-04`)
 - `POST /sucursales/:idSucursal/lotes`
