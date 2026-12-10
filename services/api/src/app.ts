@@ -9,7 +9,7 @@ import { ajustesRouter } from './routes/ajustes.routes';
 import { alertasRouter } from './routes/alertas.routes';
 import { authRouter } from './routes/auth.routes';
 import { encargadosRouter } from './routes/encargados.routes';
-import { operacionesRouter } from './routes/operaciones.routes';
+import { conceptosGastoRouter, operacionesRouter } from './routes/operaciones.routes';
 import { productosRouter } from './routes/productos.routes';
 import { adminReportesRouter, sucursalReportesRouter } from './routes/reportes.routes';
 import { stockRouter } from './routes/stock.routes';
@@ -48,6 +48,7 @@ app.get('/api/v1/health', async (_req, res) => {
 
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/productos', productosRouter);
+app.use('/api/v1/conceptos-gasto', conceptosGastoRouter);
 app.use('/api/v1/ventas', ventasRouter);
 app.use('/api/v1/sucursales', sucursalesRouter);
 app.use('/api/v1/sucursales', stockRouter);

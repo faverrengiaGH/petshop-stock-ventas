@@ -13,6 +13,7 @@ import type {
   AjusteStock,
   AlertaActiva,
   Anotacion,
+  ConceptoGasto,
   ContactoSucursal,
   EstadoStock,
   GastoFijo,
@@ -44,6 +45,7 @@ interface StoreContextValue {
   ventas: VentaRegistrada[];
   ajustes: AjusteStock[];
   gastos: GastoFijo[];
+  conceptosGasto: ConceptoGasto[];
   anotaciones: Anotacion[];
   contactos: ContactoSucursal[];
   alertas: AlertaActiva[];
@@ -127,17 +129,20 @@ interface StoreContextValue {
     activo: boolean,
   ) => Promise<void>;
   obtenerUltimoPrecioCompraKg: (idSucursal: number, idProducto: number) => number | null;
+  crearConceptoGasto: (nombre: string) => Promise<ConceptoGasto>;
   registrarGasto: (
     idSucursal: number,
     descripcion: string,
     monto: number,
     periodo: string,
+    idConcepto?: number,
   ) => Promise<void>;
   editarGasto: (
     idGasto: number,
     descripcion: string,
     monto: number,
     periodo: string,
+    idConcepto?: number | null,
   ) => Promise<void>;
   eliminarGasto: (idGasto: number) => Promise<void>;
   crearAnotacion: (
@@ -196,6 +201,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [ajustes, setAjustes] = useState<AjusteStock[]>([]);
   const [gastos, setGastos] = useState<GastoFijo[]>(() => (USE_MOCKS ? INITIAL_GASTOS : []));
+  const [conceptosGasto, setConceptosGasto] = useState<ConceptoGasto[]>(() =>
+    USE_MOCKS
+      ? [
+          { idConcepto: 1, nombre: 'Alquiler' },
+          { idConcepto: 2, nombre: 'Energía eléctrica' },
+          { idConcepto: 3, nombre: 'Agua' },
+          { idConcepto: 4, nombre: 'Internet / Teléfono' },
+          { idConcepto: 5, nombre: 'Sueldos' },
+          { idConcepto: 6, nombre: 'Impuestos / Monotributo' },
+          { idConcepto: 7, nombre: 'Fletes / Envíos' },
+          { idConcepto: 8, nombre: 'Mantenimiento' },
+          { idConcepto: 9, nombre: 'Otros' },
+        ]
+      : [],
+  );
   const [anotaciones, setAnotaciones] = useState<Anotacion[]>(() =>
     USE_MOCKS ? INITIAL_ANOTACIONES : [],
   );
@@ -279,17 +299,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       if (usuario.rol === 'ENCARGADO' && usuario.idSucursal != null) {
         const idSuc = usuario.idSucursal;
-        const [prodRes, stockRes, valRes, ventasRes, ajustesRes, gastosRes, anotRes, contRes] =
-          await Promise.all([
-            api.listProductos(token),
-            api.listStock(token, idSuc),
-            api.getValorizacion(token, idSuc),
-            api.listVentas(token, idSuc),
-            api.listAjustes(token, idSuc),
-            api.listGastos(token, idSuc),
-            api.listAnotaciones(token, idSuc),
-            api.listContactos(token, idSuc),
-          ]);
+        const [
+          prodRes,
+          conceptosRes,
+          stockRes,
+          valRes,
+          ventasRes,
+          ajustesRes,
+          gastosRes,
+          anotRes,
+          contRes,
+        ] = await Promise.all([
+          api.listProductos(token),
+          api.listConceptosGasto(token),
+          api.listStock(token, idSuc),
+          api.getValorizacion(token, idSuc),
+          api.listVentas(token, idSuc),
+          api.listAjustes(token, idSuc),
+          api.listGastos(token, idSuc),
+          api.listAnotaciones(token, idSuc),
+          api.listContactos(token, idSuc),
+        ]);
         const flatLotes: LoteItem[] = valRes.flatMap((prod) =>
           prod.lotes.map((l) => ({
             ...l,
@@ -305,6 +335,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             activa: true,
           },
         ]);
+        setConceptosGasto(conceptosRes);
         setStock(stockRes);
         setLotes(flatLotes);
         setVentas(ventasRes);
@@ -314,14 +345,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setContactos(contRes);
         syncCatalogMetadata([...prodRes, ...stockRes]);
       } else if (usuario.rol === 'ADMINISTRADOR') {
-        const [sucRes, encRes, prodRes, alertasRes] = await Promise.all([
+        const [sucRes, encRes, prodRes, conceptosRes, alertasRes] = await Promise.all([
           api.listSucursales(token),
           api.listEncargados(token),
           api.listProductos(token),
+          api.listConceptosGasto(token),
           api.listAlertas(token),
         ]);
         setSucursales(sucRes);
         setEncargados(encRes);
+        setConceptosGasto(conceptosRes);
         setAlertasFromApi(alertasRes);
 
         const activas = sucRes.filter((s) => s.activa);
@@ -378,6 +411,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setVentas([]);
       setAjustes([]);
       setGastos([]);
+      setConceptosGasto([]);
       setAnotaciones([]);
       setContactos([]);
       setAlertasFromApi([]);
@@ -971,22 +1005,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return prodLotes.length > 0 ? prodLotes[0].precioCompraKg : null;
   }
 
+  async function crearConceptoGasto(nombre: string): Promise<ConceptoGasto> {
+    const trimmed = nombre.trim();
+    if (!USE_MOCKS && token) {
+      const creado = await api.createConceptoGasto(token, trimmed);
+      setConceptosGasto((prev) =>
+        [...prev.filter((c) => c.idConcepto !== creado.idConcepto), creado].sort((a, b) =>
+          a.nombre.localeCompare(b.nombre),
+        ),
+      );
+      return creado;
+    }
+
+    const existing = conceptosGasto.find((c) => c.nombre.toLowerCase() === trimmed.toLowerCase());
+    if (existing) return existing;
+    const nuevo: ConceptoGasto = {
+      idConcepto: Math.max(0, ...conceptosGasto.map((c) => c.idConcepto)) + 1,
+      nombre: trimmed,
+    };
+    setConceptosGasto((prev) => [...prev, nuevo].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+    return nuevo;
+  }
+
   async function registrarGasto(
     idSucursal: number,
     descripcion: string,
     monto: number,
     periodo: string,
+    idConcepto?: number,
   ) {
     if (!USE_MOCKS && token) {
-      const creado = await api.createGasto(token, idSucursal, { descripcion, monto, periodo });
+      const creado = await api.createGasto(token, idSucursal, {
+        ...(idConcepto !== undefined ? { idConcepto } : {}),
+        ...(descripcion.trim() ? { descripcion: descripcion.trim() } : {}),
+        monto,
+        periodo,
+      });
       setGastos((prev) => [creado, ...prev]);
       return;
     }
 
+    const conc = conceptosGasto.find((c) => c.idConcepto === idConcepto);
+    const descFinal = descripcion.trim() || conc?.nombre || 'Gasto fijo';
     const nuevo: GastoFijo = {
       idGasto: Math.max(0, ...gastos.map((g) => g.idGasto)) + 1,
       idSucursal,
-      descripcion,
+      idConcepto: idConcepto ?? null,
+      conceptoNombre: conc?.nombre ?? descFinal,
+      descripcion: descFinal,
       monto,
       periodo,
     };
@@ -998,13 +1064,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     descripcion: string,
     monto: number,
     periodo: string,
+    idConcepto?: number | null,
   ) {
     if (!USE_MOCKS && token) {
       const target = gastos.find((g) => g.idGasto === idGasto);
       const idSuc = target?.idSucursal ?? usuario?.idSucursal;
       if (!idSuc) throw new Error('Sucursal no identificada para editar el gasto.');
       const actualizado = await api.updateGasto(token, idSuc, idGasto, {
-        descripcion,
+        ...(idConcepto !== undefined ? { idConcepto } : {}),
+        ...(descripcion.trim() ? { descripcion: descripcion.trim() } : {}),
         monto,
         periodo,
       });
@@ -1012,8 +1080,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const conc = conceptosGasto.find((c) => c.idConcepto === idConcepto);
+    const descFinal = descripcion.trim() || conc?.nombre || 'Gasto fijo';
     setGastos((prev) =>
-      prev.map((g) => (g.idGasto === idGasto ? { ...g, descripcion, monto, periodo } : g)),
+      prev.map((g) =>
+        g.idGasto === idGasto
+          ? {
+              ...g,
+              idConcepto: idConcepto ?? g.idConcepto ?? null,
+              conceptoNombre: conc?.nombre ?? g.conceptoNombre ?? descFinal,
+              descripcion: descFinal,
+              monto,
+              periodo,
+            }
+          : g,
+      ),
     );
   }
 
@@ -1280,6 +1361,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ventas,
         ajustes,
         gastos,
+        conceptosGasto,
         anotaciones,
         contactos,
         alertas,
@@ -1302,6 +1384,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         eliminarContacto,
         toggleActivoProducto,
         obtenerUltimoPrecioCompraKg,
+        crearConceptoGasto,
         registrarGasto,
         editarGasto,
         eliminarGasto,
