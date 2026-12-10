@@ -18,6 +18,12 @@ const ventaItemSchema = z.object({
     .positive('El subtotal manual debe ser mayor a cero.')
     .optional(),
   terminarBolsa: z.boolean().optional(),
+  motivoCierreBolsa: z
+    .string()
+    .trim()
+    .min(3, 'El motivo de cierre de bolsa debe tener al menos 3 caracteres.')
+    .max(255)
+    .optional(),
 });
 
 const createVentaSchema = z.object({
@@ -240,6 +246,8 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
       productoNombre: string;
       idLote: number;
       cantidadKg: Prisma.Decimal;
+      stockVirtualKg: Prisma.Decimal;
+      stockFisicoKg: Prisma.Decimal;
       costoMerma: Prisma.Decimal;
       motivo: string;
     }[] = [];
@@ -349,6 +357,7 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
             : Prisma.Decimal.min(loteAbierto.cantidadRestanteKg, stock.pesoBolsaKg).toDecimalPlaces(3);
 
           if (mermaKg.gt(0)) {
+            const stockAntesMerma = stock.cantidadDisponibleKg;
             loteAbierto.cantidadRestanteKg = loteAbierto.cantidadRestanteKg
               .minus(mermaKg)
               .toDecimalPlaces(3);
@@ -362,8 +371,10 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
               productoNombre: stock.nombre,
               idLote: loteAbierto.idLote,
               cantidadKg: mermaKg,
+              stockVirtualKg: stockAntesMerma,
+              stockFisicoKg: stock.cantidadDisponibleKg,
               costoMerma: mermaKg.mul(loteAbierto.precioCompraKg).toDecimalPlaces(2),
-              motivo: 'Cierre de bolsa al vender',
+              motivo: item.motivoCierreBolsa?.trim() || 'Cierre físico de bolsa al vender',
             });
           }
         }
@@ -443,6 +454,9 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
           idUsuario: auth.idUsuario,
           tipo: 'MERMA_CIERRE_BOLSA',
           cantidadKg: aj.cantidadKg,
+          stockVirtualKg: aj.stockVirtualKg,
+          stockFisicoKg: aj.stockFisicoKg,
+          diferenciaKg: aj.cantidadKg.negated(),
           motivo: aj.motivo,
         },
       });
@@ -452,9 +466,14 @@ ventasRouter.post('/', requireAuth, requireRole('ENCARGADO'), async (req, res) =
         idProducto: created.idProducto,
         productoNombre: aj.productoNombre,
         idLote: created.idLote,
+        usuarioNombre: vendedor?.nombre ?? '',
         tipo: created.tipo,
         cantidadKg: Number(created.cantidadKg),
+        stockVirtualKg: Number(aj.stockVirtualKg),
+        stockFisicoKg: Number(aj.stockFisicoKg),
+        diferenciaKg: Number(aj.cantidadKg.negated()),
         costoMerma: Number(aj.costoMerma),
+        impactoCosto: -Number(aj.costoMerma),
         motivo: created.motivo,
         fechaHora: created.fechaHora.toISOString(),
       });

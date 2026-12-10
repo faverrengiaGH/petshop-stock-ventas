@@ -118,7 +118,10 @@ export async function aggregatePeriodo(idSucursales: number[], periodo: string) 
   for (const a of ajustes) {
     const m = bySucursal.get(a.idSucursal);
     if (!m) continue;
-    m.totalMermas = m.totalMermas.plus(a.cantidadKg.mul(a.lote.precioCompraKg));
+    // Solo faltantes/mermas suman a totalMermas; sobrantes de auditoría (diferenciaKg > 0) no son pérdida
+    if (a.diferenciaKg == null || a.diferenciaKg.lt(0)) {
+      m.totalMermas = m.totalMermas.plus(a.cantidadKg.mul(a.lote.precioCompraKg));
+    }
   }
 
   for (const g of gastos) {
