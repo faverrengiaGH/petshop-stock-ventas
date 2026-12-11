@@ -40,7 +40,7 @@ export default function AuditoriaStockScreen() {
   const { idProducto: paramProdId } = useLocalSearchParams<{ idProducto?: string }>();
   const { usuario } = useAuth();
   const { isWideScreen } = useDeviceFontScale();
-  const { stock, lotes, ajustes, registrarAuditoriaStock } = useStore();
+  const { stock, lotes, ajustes, auditoriaVentas, registrarAuditoriaStock } = useStore();
   const idSucursal = usuario?.idSucursal ?? 1;
 
   const productos = useMemo(
@@ -133,6 +133,14 @@ export default function AuditoriaStockScreen() {
       return true;
     });
   }, [ajustes, idSucursal, filtroTipo]);
+
+  const historialVentas = useMemo(
+    () =>
+      auditoriaVentas
+        .filter((a) => a.idSucursal === idSucursal)
+        .sort((a, b) => b.fechaHora.localeCompare(a.fechaHora)),
+    [auditoriaVentas, idSucursal],
+  );
 
   const totalMermasHistorial = useMemo(
     () => historial.reduce((acc, a) => acc + a.costoMerma, 0),
@@ -431,6 +439,49 @@ export default function AuditoriaStockScreen() {
                   </View>
                 );
               })
+            )}
+          </Card.Content>
+        </Card>
+
+        {/* Bloque 3: Auditoría de ventas (ediciones y anulaciones) */}
+        <Card mode="outlined" style={styles.card}>
+          <Card.Content style={styles.content}>
+            <Text variant="titleMedium" style={styles.title}>
+              Auditoría de ventas ({historialVentas.length})
+            </Text>
+            {historialVentas.length === 0 ? (
+              <Text variant="bodyMedium" style={styles.muted}>
+                Sin ediciones ni anulaciones de ventas registradas.
+              </Text>
+            ) : (
+              historialVentas.map((av, idx) => (
+                <View key={av.idAuditoria} style={styles.histRow}>
+                  <View style={styles.rowBetween}>
+                    <Text
+                      variant="labelMedium"
+                      style={[
+                        styles.tipoBadge,
+                        av.accion === 'ANULACION' && styles.errText,
+                      ]}
+                    >
+                      {av.accion === 'ANULACION' ? 'Anulación' : 'Edición'} · Venta #{av.idVenta}
+                    </Text>
+                    <Text variant="bodySmall" style={styles.muted}>
+                      {formatFechaHora(av.fechaHora)}
+                    </Text>
+                  </View>
+                  <Text variant="bodyMedium" style={[styles.title, styles.tabular]}>
+                    {av.resumenAnterior} → {av.resumenNuevo}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.muted}>
+                    Por {av.usuarioNombre}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.motivoText}>
+                    Motivo: {av.motivo}
+                  </Text>
+                  {idx < historialVentas.length - 1 ? <Divider style={styles.divider} /> : null}
+                </View>
+              ))
             )}
           </Card.Content>
         </Card>

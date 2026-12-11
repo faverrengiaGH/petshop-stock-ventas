@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, Text } from 'react-native-paper';
+import { Button, Divider, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandLogo } from '../../../src/components/BrandLogo';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
@@ -50,7 +50,7 @@ function ActionGridTile({ label, icon, onPress, highlighted = false }: GridTileP
 
 export default function InicioScreen() {
   const { usuario } = useAuth();
-  const { anotaciones, stock } = useStore();
+  const { anotaciones, stock, lotes } = useStore();
   const { isWideScreen, isLargeFont } = useDeviceFontScale();
   const insets = useSafeAreaInsets();
   const idSucursal = usuario?.idSucursal ?? 1;
@@ -67,6 +67,39 @@ export default function InicioScreen() {
         .sort((a, b) => a.cantidadDisponibleKg - b.cantidadDisponibleKg),
     [stock, idSucursal],
   );
+
+  const avisosVencimiento = useMemo(() => {
+    const prodMap = new Map(
+      stock
+        .filter((s) => s.idSucursal === idSucursal && s.activo)
+        .map((s) => [s.idProducto, s]),
+    );
+    return lotes
+      .filter(
+        (l) =>
+          l.idSucursal === idSucursal &&
+          l.cantidadRestanteKg > 0 &&
+          Boolean(l.fechaVencimiento) &&
+          prodMap.has(l.idProducto),
+      )
+      .map((l) => {
+        const diffDays = Math.ceil(
+          (new Date(`${l.fechaVencimiento}T00:00:00`).getTime() - Date.now()) / 86400000,
+        );
+        const prod = prodMap.get(l.idProducto)!;
+        return {
+          idLote: l.idLote,
+          idProducto: l.idProducto,
+          nombre: prod.nombre,
+          pesoBolsaKg: prod.pesoBolsaKg,
+          cantidadRestanteKg: l.cantidadRestanteKg,
+          fechaVencimiento: l.fechaVencimiento!,
+          diffDays,
+        };
+      })
+      .filter((x) => x.diffDays <= 30)
+      .sort((a, b) => a.diffDays - b.diffDays);
+  }, [lotes, stock, idSucursal]);
 
   const notas = useMemo(
     () =>
@@ -94,11 +127,12 @@ export default function InicioScreen() {
         </View>
 
         {/* Cuadro de anotaciones arriba con scroll interno propio */}
-        <Card mode="outlined" style={styles.notesCard}>
+        <View style={styles.notesCard}>
           <View style={styles.notesHeader}>
-            <Text variant="titleMedium" style={styles.title}>
+            <Text variant="titleMedium" style={styles.title} numberOfLines={2}>
               Anotaciones ({notas.length}
-              {avisosBajoStock.length > 0 ? ` · ${avisosBajoStock.length} stock bajo` : ''})
+              {avisosBajoStock.length > 0 ? ` · ${avisosBajoStock.length} stock bajo` : ''}
+              {avisosVencimiento.length > 0 ? ` · ${avisosVencimiento.length} por vencer` : ''})
             </Text>
             <Button compact onPress={() => router.push('/(encargado)/anotaciones')}>
               Editar
@@ -110,70 +144,121 @@ export default function InicioScreen() {
             contentContainerStyle={styles.notesContent}
             nestedScrollEnabled
           >
-            {avisosBajoStock.length > 0 ? (
-              <View style={styles.lowStockSection}>
-                {avisosBajoStock.map((p) => {
-                  const agotado = p.estadoStock === 'AGOTADO';
-                  return (
-                    <View
-                      key={`low-${p.idProducto}`}
-                      style={[styles.lowStockRow, agotado && styles.lowStockRowErr]}
-                    >
-                      <MaterialCommunityIcons
-                        name={agotado ? 'alert-circle-outline' : 'alert-outline'}
-                        size={18}
-                        color={agotado ? COLORS.errText : COLORS.warnText}
-                      />
-                      <View style={styles.lowStockInfo}>
-                        <Text
-                          variant="bodyMedium"
-                          style={[
-                            styles.lowStockTitle,
-                            { color: agotado ? COLORS.errText : COLORS.warnText },
-                          ]}
-                        >
-                          {agotado ? 'Sin stock' : 'Stock bajo'}: {p.nombre} ({p.pesoBolsaKg} kg)
-                        </Text>
-                        <Text variant="bodySmall" style={styles.muted}>
-                          Quedan {p.cantidadDisponibleKg.toFixed(1)} kg (mín. {p.stockMinimoKg} kg) ·
-                          Se quita al reponer
-                        </Text>
-                      </View>
-                      <Button
-                        compact
-                        mode="outlined"
-                        onPress={() => router.push('/(encargado)/ingresar-lote')}
-                        textColor={agotado ? COLORS.errText : COLORS.warnText}
-                        style={styles.reponerBtn}
-                      >
-                        Reponer
-                      </Button>
-                    </View>
-                  );
-                })}
-                {notas.length > 0 ? <Divider style={styles.divider} /> : null}
-              </View>
-            ) : null}
-
-            {notas.length === 0 && avisosBajoStock.length === 0 ? (
+            {notas.length === 0 && avisosBajoStock.length === 0 && avisosVencimiento.length === 0 ? (
               <Text variant="bodyMedium" style={styles.muted}>
                 Sin anotaciones pendientes en esta sucursal.
               </Text>
             ) : (
-              notas.map((n, idx) => (
-                <View key={n.idAnotacion} style={styles.noteItem}>
-                  <Text variant="bodyLarge" style={styles.noteText}>
-                    • {n.contenido}
-                  </Text>
-                  <Text variant="bodySmall" style={styles.muted}>
-                    {new Date(n.fechaCreacion).toLocaleDateString('es-AR')} · {n.autorNombre}
-                  </Text>
-                  {idx < notas.length - 1 ? <Divider style={styles.divider} /> : null}
-                </View>
-              ))
+              <>
+                {notas.map((n, idx) => (
+                  <View key={n.idAnotacion} style={styles.noteItem}>
+                    <Text variant="bodyLarge" style={styles.noteText}>
+                      • {n.contenido}
+                    </Text>
+                    <Text variant="bodySmall" style={styles.muted}>
+                      {new Date(n.fechaCreacion).toLocaleDateString('es-AR')} · {n.autorNombre}
+                    </Text>
+                    {idx < notas.length - 1 ||
+                    avisosBajoStock.length > 0 ||
+                    avisosVencimiento.length > 0 ? (
+                      <Divider style={styles.divider} />
+                    ) : null}
+                  </View>
+                ))}
+
+                {avisosVencimiento.length > 0 ? (
+                  <View style={styles.lowStockSection}>
+                    {avisosVencimiento.map((v) => {
+                      const vencido = v.diffDays < 0;
+                      return (
+                        <View
+                          key={`exp-${v.idLote}`}
+                          style={[styles.lowStockRow, vencido && styles.lowStockRowErr]}
+                        >
+                          <MaterialCommunityIcons
+                            name="calendar-alert"
+                            size={18}
+                            color={vencido ? COLORS.errText : COLORS.warnText}
+                          />
+                          <View style={styles.lowStockInfo}>
+                            <Text
+                              variant="bodyMedium"
+                              style={[
+                                styles.lowStockTitle,
+                                { color: vencido ? COLORS.errText : COLORS.warnText },
+                              ]}
+                            >
+                              {vencido ? 'Vencido' : 'Por vencer'}: {v.nombre} ({v.pesoBolsaKg} kg)
+                            </Text>
+                            <Text variant="bodySmall" style={styles.muted}>
+                              Lote #{v.idLote} ({v.cantidadRestanteKg.toFixed(1)} kg) · Vence{' '}
+                              {v.fechaVencimiento}
+                              {!vencido ? ` (en ${v.diffDays}d)` : ''}
+                            </Text>
+                          </View>
+                          <Button
+                            compact
+                            mode="outlined"
+                            onPress={() => router.push('/(encargado)/(tabs)/stock')}
+                            textColor={vencido ? COLORS.errText : COLORS.warnText}
+                            style={styles.reponerBtn}
+                          >
+                            Ver
+                          </Button>
+                        </View>
+                      );
+                    })}
+                    {avisosBajoStock.length > 0 ? <Divider style={styles.divider} /> : null}
+                  </View>
+                ) : null}
+
+                {avisosBajoStock.length > 0 ? (
+                  <View style={styles.lowStockSection}>
+                    {avisosBajoStock.map((p) => {
+                      const agotado = p.estadoStock === 'AGOTADO';
+                      return (
+                        <View
+                          key={`low-${p.idProducto}`}
+                          style={[styles.lowStockRow, agotado && styles.lowStockRowErr]}
+                        >
+                          <MaterialCommunityIcons
+                            name={agotado ? 'alert-circle-outline' : 'alert-outline'}
+                            size={18}
+                            color={agotado ? COLORS.errText : COLORS.warnText}
+                          />
+                          <View style={styles.lowStockInfo}>
+                            <Text
+                              variant="bodyMedium"
+                              style={[
+                                styles.lowStockTitle,
+                                { color: agotado ? COLORS.errText : COLORS.warnText },
+                              ]}
+                            >
+                              {agotado ? 'Sin stock' : 'Stock bajo'}: {p.nombre} ({p.pesoBolsaKg} kg)
+                            </Text>
+                            <Text variant="bodySmall" style={styles.muted}>
+                              Quedan {p.cantidadDisponibleKg.toFixed(1)} kg (mín. {p.stockMinimoKg} kg) ·
+                              Se quita al reponer
+                            </Text>
+                          </View>
+                          <Button
+                            compact
+                            mode="outlined"
+                            onPress={() => router.push('/(encargado)/ingresar-lote')}
+                            textColor={agotado ? COLORS.errText : COLORS.warnText}
+                            style={styles.reponerBtn}
+                          >
+                            Reponer
+                          </Button>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </>
             )}
           </ScrollView>
-        </Card>
+        </View>
 
         {USE_GRID_ACTIONS ? (
           <View style={styles.gridBox}>
@@ -286,6 +371,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
@@ -367,6 +453,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   title: {
+    flex: 1,
     color: COLORS.text,
     fontWeight: '700',
   },

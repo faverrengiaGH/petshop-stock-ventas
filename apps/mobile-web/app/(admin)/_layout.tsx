@@ -1,15 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, Slot, Tabs, router, usePathname } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLogo } from '../../src/components/BrandLogo';
 import { useAuth } from '../../src/context/AuthContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
-import { COLORS, RADIUS } from '../../src/theme/theme';
+import { COLORS, RADIUS, SPACING } from '../../src/theme/theme';
 
 const ADMIN_NAV = [
   { href: '/(admin)/resumen', match: '/resumen', label: 'Resumen', icon: 'view-dashboard-outline' },
   { href: '/(admin)/sucursales', match: '/sucursales', label: 'Sucursales', icon: 'storefront-outline' },
+  { href: '/(admin)/productos', match: '/productos', label: 'Productos', icon: 'package-variant-closed' },
   { href: '/(admin)/encargados', match: '/encargados', label: 'Encargados', icon: 'account-group-outline' },
   { href: '/(admin)/reportes', match: '/reportes', label: 'Reportes', icon: 'chart-box-outline' },
 ] as const;
@@ -31,55 +33,57 @@ export default function AdminLayout() {
     router.replace('/(auth)/login');
   }
 
-  if (isWideScreen) {
+  if (Platform.OS === 'web' && isWideScreen) {
     return (
       <View style={styles.webRoot}>
-        <View style={styles.sidebar}>
-          <View style={styles.brandBox}>
-            <Text variant="titleMedium" style={styles.brandTitle}>
-              PetShop Admin
-            </Text>
-            <Text variant="bodySmall" style={styles.brandSub}>
-              {usuario.nombre}
+        <View style={styles.topHeader}>
+          <View style={styles.topHeaderLeft}>
+            <BrandLogo variant="compact" />
+            <Text variant="bodyMedium" style={styles.topHeaderSub}>
+              {usuario.nombre} · Administración
             </Text>
           </View>
-
-          <View style={styles.navList}>
-            {ADMIN_NAV.map((item) => {
-              const active = pathname.includes(item.match);
-              return (
-                <Pressable
-                  key={item.href}
-                  onPress={() => router.replace(item.href)}
-                  accessibilityRole="button"
-                  style={[styles.navItem, active && styles.navItemActive]}
-                >
-                  <MaterialCommunityIcons
-                    name={item.icon}
-                    size={20}
-                    color={active ? COLORS.surface : COLORS.text}
-                  />
-                  <Text style={[styles.navLabel, active && styles.navLabelActive]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
           <Button
             mode="outlined"
+            icon="logout"
             onPress={handleLogout}
-            textColor={COLORS.errText}
-            style={styles.logoutBtn}
+            textColor="#FFFFFF"
+            style={styles.topLogoutBtn}
             contentStyle={styles.logoutContent}
           >
             Cerrar sesión
           </Button>
         </View>
 
-        <View style={styles.webMain}>
-          <Slot />
+        <View style={styles.webBody}>
+          <View style={styles.sidebar}>
+            <View style={styles.navList}>
+              {ADMIN_NAV.map((item) => {
+                const active = pathname.includes(item.match);
+                return (
+                  <Pressable
+                    key={item.href}
+                    onPress={() => router.replace(item.href)}
+                    accessibilityRole="button"
+                    style={[styles.navItem, active && styles.navItemActive]}
+                  >
+                    <MaterialCommunityIcons
+                      name={item.icon}
+                      size={20}
+                      color={active ? COLORS.surface : COLORS.text}
+                    />
+                    <Text style={[styles.navLabel, active && styles.navLabelActive]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.webMain}>
+            <Slot />
+          </View>
         </View>
       </View>
     );
@@ -133,6 +137,16 @@ export default function AdminLayout() {
         }}
       />
       <Tabs.Screen
+        name="productos"
+        options={{
+          title: 'Productos',
+          headerTitle: 'Productos',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="package-variant-closed" size={size} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="encargados"
         options={{
           title: 'Encargados',
@@ -152,6 +166,20 @@ export default function AdminLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="sucursal-ventas"
+        options={{
+          href: null,
+          title: 'Ventas de sucursal',
+        }}
+      />
+      <Tabs.Screen
+        name="sucursal-auditoria"
+        options={{
+          href: null,
+          title: 'Auditoría de sucursal',
+        }}
+      />
       </Tabs>
     </SafeAreaView>
   );
@@ -160,33 +188,48 @@ export default function AdminLayout() {
 const styles = StyleSheet.create({
   webRoot: {
     flex: 1,
-    flexDirection: 'row',
+    flexDirection: 'column',
     backgroundColor: COLORS.background,
   },
+  topHeader: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: '#134A45',
+  },
+  topHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.lg,
+    flexWrap: 'wrap',
+  },
+  topHeaderSub: {
+    color: '#E5F3F1',
+    fontWeight: '600',
+  },
+  topLogoutBtn: {
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    borderRadius: RADIUS.control,
+  },
+  webBody: {
+    flex: 1,
+    flexDirection: 'row',
+  },
   sidebar: {
-    width: 240,
+    width: 230,
     backgroundColor: COLORS.surface,
     borderRightWidth: 1,
     borderRightColor: COLORS.borderSubtle,
     padding: 16,
-    justifyContent: 'space-between',
-  },
-  brandBox: {
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderSubtle,
-    gap: 2,
-  },
-  brandTitle: {
-    color: COLORS.text,
-    fontWeight: '700',
-  },
-  brandSub: {
-    color: COLORS.mutedText,
   },
   navList: {
     flex: 1,
-    paddingTop: 14,
     gap: 6,
   },
   navItem: {

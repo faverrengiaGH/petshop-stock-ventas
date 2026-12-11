@@ -28,6 +28,13 @@ enum TipoAlerta {
   RENTABILIDAD_NEGATIVA
 }
 
+enum MetodoPago {
+  EFECTIVO
+  TRANSFERENCIA
+  DEBITO
+  CREDITO
+}
+
 model Organizacion {
   idOrganizacion Int      @id @default(autoincrement()) @map("id_organizacion")
   nombre         String   @db.VarChar(100)
@@ -39,6 +46,8 @@ model Organizacion {
   productos      Producto[]
   alertas        Alerta[]
   conceptosGasto ConceptoGasto[]
+  transferencias TransferenciaStock[]
+  historialPrecios HistorialPrecio[]
 
   @@map("ORGANIZACION")
 }
@@ -60,6 +69,10 @@ model Sucursal {
   anotaciones  Anotacion[]
   contactos    ContactoSucursal[]
   alertas      Alerta[]
+  transferenciasOrigen  TransferenciaStock[] @relation("TransferenciaOrigen")
+  transferenciasDestino TransferenciaStock[] @relation("TransferenciaDestino")
+  historialPrecios      HistorialPrecio[]
+  auditoriasVenta       AuditoriaVenta[]
 
   @@unique([idOrganizacion, nombre])
   @@index([idOrganizacion])
@@ -82,8 +95,12 @@ model Usuario {
   sucursal     Sucursal?     @relation(fields: [idSucursal], references: [idSucursal])
   lotes        Lote[]
   ventas       Venta[]
+  ventasAnuladas Venta[]     @relation("VentaAnuladaPor")
   ajustesStock AjusteStock[]
   anotaciones  Anotacion[]
+  transferencias TransferenciaStock[]
+  historialPrecios HistorialPrecio[]
+  auditoriasVenta AuditoriaVenta[]
 
   @@index([idOrganizacion])
   @@index([idSucursal])
@@ -104,6 +121,8 @@ model Producto {
   detallesVenta DetalleVenta[]
   ajustesStock  AjusteStock[]
   alertas       Alerta[]
+  transferencias TransferenciaStock[]
+  historialPrecios HistorialPrecio[]
 
   @@index([idOrganizacion])
   @@index([idOrganizacion, categoria])
@@ -136,8 +155,9 @@ model Lote {
   cantidadIngresadaKg Decimal  @map("cantidad_ingresada_kg") @db.Decimal(10, 3)
   cantidadRestanteKg  Decimal  @map("cantidad_restante_kg") @db.Decimal(10, 3)
   precioCompraKg      Decimal  @map("precio_compra_kg") @db.Decimal(10, 2)
-  esStockInicial      Boolean  @default(false) @map("es_stock_inicial")
-  fechaIngreso        DateTime @map("fecha_ingreso") @db.Date
+  esStockInicial      Boolean   @default(false) @map("es_stock_inicial")
+  fechaIngreso        DateTime  @map("fecha_ingreso") @db.Date
+  fechaVencimiento    DateTime? @map("fecha_vencimiento") @db.Date
 
   producto     Producto      @relation(fields: [idProducto], references: [idProducto])
   sucursal     Sucursal      @relation(fields: [idSucursal], references: [idSucursal])
@@ -152,18 +172,26 @@ model Lote {
 }
 
 model Venta {
-  idVenta    Int      @id @default(autoincrement()) @map("id_venta")
-  idSucursal Int      @map("id_sucursal")
-  idUsuario  Int      @map("id_usuario")
-  fechaHora  DateTime @default(now()) @map("fecha_hora")
-  total      Decimal  @db.Decimal(10, 2)
+  idVenta            Int        @id @default(autoincrement()) @map("id_venta")
+  idSucursal         Int        @map("id_sucursal")
+  idUsuario          Int        @map("id_usuario")
+  fechaHora          DateTime   @default(now()) @map("fecha_hora")
+  total              Decimal    @db.Decimal(10, 2)
+  metodoPago         MetodoPago @default(EFECTIVO) @map("metodo_pago")
+  anulada            Boolean    @default(false)
+  fechaAnulacion     DateTime?  @map("fecha_anulacion")
+  motivoAnulacion    String?    @map("motivo_anulacion") @db.VarChar(255)
+  idUsuarioAnulacion Int?       @map("id_usuario_anulacion")
 
-  sucursal Sucursal       @relation(fields: [idSucursal], references: [idSucursal])
-  usuario  Usuario        @relation(fields: [idUsuario], references: [idUsuario])
-  detalles DetalleVenta[]
+  sucursal         Sucursal       @relation(fields: [idSucursal], references: [idSucursal])
+  usuario          Usuario        @relation(fields: [idUsuario], references: [idUsuario])
+  usuarioAnulacion Usuario?         @relation("VentaAnuladaPor", fields: [idUsuarioAnulacion], references: [idUsuario])
+  detalles         DetalleVenta[]
+  auditorias       AuditoriaVenta[]
 
   @@index([idSucursal, fechaHora])
   @@index([idUsuario])
+  @@index([idUsuarioAnulacion])
   @@map("VENTA")
 }
 
@@ -306,4 +334,74 @@ model Alerta {
   @@index([idSucursal, resuelta])
   @@index([idProducto])
   @@map("ALERTA")
+}
+
+model TransferenciaStock {
+  idTransferencia   Int      @id @default(autoincrement()) @map("id_transferencia")
+  idOrganizacion    Int      @map("id_organizacion")
+  idSucursalOrigen  Int      @map("id_sucursal_origen")
+  idSucursalDestino Int      @map("id_sucursal_destino")
+  idProducto        Int      @map("id_producto")
+  idUsuario         Int      @map("id_usuario")
+  cantidadKg        Decimal  @map("cantidad_kg") @db.Decimal(10, 3)
+  costoFifoTotal    Decimal  @map("costo_fifo_total") @db.Decimal(10, 2)
+  motivo            String?  @db.VarChar(255)
+  fechaHora         DateTime @default(now()) @map("fecha_hora")
+
+  organizacion    Organizacion @relation(fields: [idOrganizacion], references: [idOrganizacion])
+  sucursalOrigen  Sucursal     @relation("TransferenciaOrigen", fields: [idSucursalOrigen], references: [idSucursal])
+  sucursalDestino Sucursal     @relation("TransferenciaDestino", fields: [idSucursalDestino], references: [idSucursal])
+  producto        Producto     @relation(fields: [idProducto], references: [idProducto])
+  usuario         Usuario      @relation(fields: [idUsuario], references: [idUsuario])
+
+  @@index([idOrganizacion, fechaHora])
+  @@index([idSucursalOrigen])
+  @@index([idSucursalDestino])
+  @@index([idProducto])
+  @@map("TRANSFERENCIA_STOCK")
+}
+
+model HistorialPrecio {
+  idHistorial         Int      @id @default(autoincrement()) @map("id_historial")
+  idOrganizacion      Int      @map("id_organizacion")
+  idSucursal          Int      @map("id_sucursal")
+  idProducto          Int      @map("id_producto")
+  idUsuario           Int      @map("id_usuario")
+  precioBolsaAnterior Decimal? @map("precio_bolsa_anterior") @db.Decimal(10, 2)
+  precioBolsaNuevo    Decimal? @map("precio_bolsa_nuevo") @db.Decimal(10, 2)
+  precioKgAnterior    Decimal? @map("precio_kg_anterior") @db.Decimal(10, 2)
+  precioKgNuevo       Decimal? @map("precio_kg_nuevo") @db.Decimal(10, 2)
+  variacionBolsaPct   Decimal? @map("variacion_bolsa_pct") @db.Decimal(7, 2)
+  variacionKgPct      Decimal? @map("variacion_kg_pct") @db.Decimal(7, 2)
+  fechaHora           DateTime @default(now()) @map("fecha_hora")
+
+  organizacion Organizacion @relation(fields: [idOrganizacion], references: [idOrganizacion])
+  sucursal     Sucursal     @relation(fields: [idSucursal], references: [idSucursal])
+  producto     Producto     @relation(fields: [idProducto], references: [idProducto])
+  usuario      Usuario      @relation(fields: [idUsuario], references: [idUsuario])
+
+  @@index([idOrganizacion, fechaHora])
+  @@index([idSucursal, fechaHora])
+  @@index([idProducto])
+  @@map("HISTORIAL_PRECIO")
+}
+
+model AuditoriaVenta {
+  idAuditoria     Int      @id @default(autoincrement()) @map("id_auditoria")
+  idSucursal      Int      @map("id_sucursal")
+  idVenta         Int      @map("id_venta")
+  idUsuario       Int      @map("id_usuario")
+  accion          String   @db.VarChar(30)
+  motivo          String   @db.VarChar(255)
+  resumenAnterior String   @map("resumen_anterior") @db.Text
+  resumenNuevo    String   @map("resumen_nuevo") @db.Text
+  fechaHora       DateTime @default(now()) @map("fecha_hora")
+
+  sucursal Sucursal @relation(fields: [idSucursal], references: [idSucursal])
+  venta    Venta    @relation(fields: [idVenta], references: [idVenta])
+  usuario  Usuario  @relation(fields: [idUsuario], references: [idUsuario])
+
+  @@index([idSucursal, fechaHora])
+  @@index([idVenta])
+  @@map("AUDITORIA_VENTA")
 }

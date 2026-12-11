@@ -20,7 +20,14 @@ import { useAuth } from '../../../src/context/AuthContext';
 import { useStore } from '../../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../../src/hooks/useDeviceFontScale';
 import { COLORS, getPageScrollStyle, LAYOUT, NEUMORPHIC, SPACING } from '../../../src/theme/theme';
-import type { FormatoVenta, StockSucursalItem, VentaItemInput } from '../../../src/types/api';
+import type { FormatoVenta, MetodoPago, StockSucursalItem, VentaItemInput } from '../../../src/types/api';
+
+const METODOS_PAGO: { value: MetodoPago; label: string }[] = [
+  { value: 'EFECTIVO', label: 'Efectivo' },
+  { value: 'TRANSFERENCIA', label: 'Transferencia' },
+  { value: 'DEBITO', label: 'Débito' },
+  { value: 'CREDITO', label: 'Crédito' },
+];
 
 interface CartLine {
   producto: StockSucursalItem;
@@ -56,6 +63,7 @@ export default function VenderScreen() {
   const [terminarBolsaToggle, setTerminarBolsaToggle] = useState(false);
   const [motivoCierreBolsa, setMotivoCierreBolsa] = useState('Bolsa vacía al finalizar venta');
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('EFECTIVO');
   const [snackMsg, setSnackMsg] = useState<string | null>(null);
 
   const disponibles = useMemo(() => {
@@ -209,8 +217,14 @@ export default function VenderScreen() {
         : {}),
     }));
     try {
-      const venta = await registrarVenta(idSucursal, usuario?.nombre ?? 'Encargado', items);
+      const venta = await registrarVenta(
+        idSucursal,
+        usuario?.nombre ?? 'Encargado',
+        items,
+        metodoPago,
+      );
       setCart([]);
+      setMetodoPago('EFECTIVO');
       setSnackMsg(
         hasTerminarBolsa
           ? `Venta #${venta.idVenta} registrada ($${venta.total.toLocaleString('es-AR')}) y bolsa cerrada.`
@@ -236,6 +250,8 @@ export default function VenderScreen() {
     return btns;
   }, [selectedProd]);
 
+  const isDesktopWeb = Platform.OS === 'web' && isWideScreen;
+
   return (
     <ScreenBackground>
       <KeyboardAvoidingView
@@ -244,10 +260,24 @@ export default function VenderScreen() {
       >
       <FadedScrollView
         variant="dark"
+        hideFade={isDesktopWeb}
         style={styles.flex1}
-        contentContainerStyle={getPageScrollStyle(isWideScreen, 'encargado')}
+        contentContainerStyle={[
+          getPageScrollStyle(isWideScreen, 'encargado'),
+          isDesktopWeb && styles.desktopScroll,
+        ]}
         keyboardShouldPersistTaps="handled"
       >
+        {isDesktopWeb ? (
+          <View style={styles.topSearchWrap}>
+            <Searchbar
+              placeholder="Buscar producto o marca..."
+              value={query}
+              onChangeText={setQuery}
+              style={styles.searchbar}
+            />
+          </View>
+        ) : null}
         {selectedProd ? (
           <Card mode="outlined" style={styles.activeCard}>
             <Card.Content style={styles.cardContent}>
@@ -437,6 +467,24 @@ export default function VenderScreen() {
                 </View>
               ))}
               <Divider style={styles.divider} />
+              <Text variant="labelLarge" style={styles.prodTitle}>
+                Método de pago
+              </Text>
+              <View style={styles.chipsRow}>
+                {METODOS_PAGO.map((mp) => (
+                  <Chip
+                    key={mp.value}
+                    selected={metodoPago === mp.value}
+                    onPress={() => setMetodoPago(mp.value)}
+                    style={[
+                      styles.quickChip,
+                      metodoPago === mp.value && { backgroundColor: COLORS.accent, borderColor: COLORS.primary },
+                    ]}
+                  >
+                    {mp.label}
+                  </Chip>
+                ))}
+              </View>
               <Text variant="headlineSmall" style={[styles.totalText, styles.tabular]}>
                 Total: ${totalVenta.toLocaleString('es-AR')}
               </Text>
@@ -456,51 +504,91 @@ export default function VenderScreen() {
         <Text variant="titleSmall" style={styles.sectionTitle}>
           Productos disponibles ({disponibles.length})
         </Text>
-        {disponibles.map((prod) => (
-          <Card key={prod.idProducto} mode="outlined" style={styles.prodCard}>
-            <Card.Content style={styles.cardContent}>
-              <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
-                <View style={[styles.flex1, styles.prodInfoCol]}>
-                  <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
-                  {prod.promocionPorcentaje ? (
-                    <Text variant="labelMedium" style={styles.promoBadge}>
-                      En promoción (-{prod.promocionPorcentaje}%)
-                    </Text>
-                  ) : null}
-                  <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
-                    Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg ·{' '}
-                    {prod.precioVentaKg != null
-                      ? `$${prod.precioVentaKg.toLocaleString('es-AR')}/kg`
-                      : `Bolsa $${prod.precioVentaBolsa?.toLocaleString('es-AR')}`}
-                  </Text>
-                  <View style={styles.badgeWrap}>
-                    <StatusBadge estado={prod.estadoStock} />
+        <View style={isDesktopWeb ? styles.desktopGrid : styles.mobileList}>
+          {disponibles.map((prod) => (
+            <Card
+              key={prod.idProducto}
+              mode="outlined"
+              style={[styles.prodCard, isDesktopWeb && styles.prodCardDesktop]}
+            >
+              <Card.Content style={[styles.cardContent, isDesktopWeb && styles.cardContentDesktop]}>
+                {isDesktopWeb ? (
+                  <>
+                    <View style={styles.prodInfoCol}>
+                      <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
+                      {prod.promocionPorcentaje ? (
+                        <Text variant="labelMedium" style={styles.promoBadge}>
+                          En promoción (-{prod.promocionPorcentaje}%)
+                        </Text>
+                      ) : null}
+                      <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+                        Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg ·{' '}
+                        {prod.precioVentaKg != null
+                          ? `$${prod.precioVentaKg.toLocaleString('es-AR')}/kg`
+                          : `Bolsa $${prod.precioVentaBolsa?.toLocaleString('es-AR')}`}
+                      </Text>
+                      <View style={styles.badgeWrap}>
+                        <StatusBadge estado={prod.estadoStock} />
+                      </View>
+                    </View>
+                    <Button
+                      mode="outlined"
+                      icon="plus"
+                      onPress={() => selectProduct(prod)}
+                      contentStyle={styles.selectBtnContent}
+                      labelStyle={styles.selectBtnLabel}
+                      style={[styles.selectBtn, styles.selectBtnFull]}
+                    >
+                      Seleccionar
+                    </Button>
+                  </>
+                ) : (
+                  <View style={[styles.rowBetween, isLargeFont && styles.stackCol]}>
+                    <View style={[styles.flex1, styles.prodInfoCol]}>
+                      <ProductTitle nombre={prod.nombre} pesoBolsaKg={prod.pesoBolsaKg} />
+                      {prod.promocionPorcentaje ? (
+                        <Text variant="labelMedium" style={styles.promoBadge}>
+                          En promoción (-{prod.promocionPorcentaje}%)
+                        </Text>
+                      ) : null}
+                      <Text variant="bodyMedium" style={[styles.muted, styles.tabular]}>
+                        Stock: {prod.cantidadDisponibleKg.toFixed(2)} kg ·{' '}
+                        {prod.precioVentaKg != null
+                          ? `$${prod.precioVentaKg.toLocaleString('es-AR')}/kg`
+                          : `Bolsa $${prod.precioVentaBolsa?.toLocaleString('es-AR')}`}
+                      </Text>
+                      <View style={styles.badgeWrap}>
+                        <StatusBadge estado={prod.estadoStock} />
+                      </View>
+                    </View>
+                    <Button
+                      mode="outlined"
+                      icon="plus"
+                      onPress={() => selectProduct(prod)}
+                      contentStyle={styles.selectBtnContent}
+                      labelStyle={styles.selectBtnLabel}
+                      style={styles.selectBtn}
+                    >
+                      Seleccionar
+                    </Button>
                   </View>
-                </View>
-                <Button
-                  mode="outlined"
-                  icon="plus"
-                  onPress={() => selectProduct(prod)}
-                  contentStyle={styles.selectBtnContent}
-                  labelStyle={styles.selectBtnLabel}
-                  style={styles.selectBtn}
-                >
-                  Seleccionar
-                </Button>
-              </View>
-            </Card.Content>
-          </Card>
-        ))}
+                )}
+              </Card.Content>
+            </Card>
+          ))}
+        </View>
       </FadedScrollView>
 
-      <View style={[styles.bottomSearchDock, isWideScreen && styles.bottomSearchDockWide]}>
-        <Searchbar
-          placeholder="Buscar producto o marca..."
-          value={query}
-          onChangeText={setQuery}
-          style={styles.searchbar}
-        />
-      </View>
+      {!isDesktopWeb ? (
+        <View style={[styles.bottomSearchDock, isWideScreen && styles.bottomSearchDockWide]}>
+          <Searchbar
+            placeholder="Buscar producto o marca..."
+            value={query}
+            onChangeText={setQuery}
+            style={styles.searchbar}
+          />
+        </View>
+      ) : null}
       </KeyboardAvoidingView>
 
       <Snackbar visible={snackMsg != null} onDismiss={() => setSnackMsg(null)} duration={3500}>
@@ -513,6 +601,28 @@ export default function VenderScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
+  desktopScroll: { maxWidth: 1160 },
+  topSearchWrap: { marginBottom: 4 },
+  mobileList: { gap: SPACING.md },
+  desktopGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+    alignItems: 'stretch',
+  },
+  prodCardDesktop: {
+    flexBasis: '31%',
+    flexGrow: 1,
+    minWidth: 260,
+  },
+  cardContentDesktop: {
+    flex: 1,
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  selectBtnFull: {
+    width: '100%',
+  },
   searchbar: {
     backgroundColor: COLORS.surface,
     ...NEUMORPHIC.card,

@@ -16,6 +16,7 @@ export default function AnotacionesScreen() {
     anotaciones,
     contactos,
     stock,
+    lotes,
     crearAnotacion,
     editarAnotacion,
     eliminarAnotacion,
@@ -51,6 +52,39 @@ export default function AnotacionesScreen() {
         .sort((a, b) => a.cantidadDisponibleKg - b.cantidadDisponibleKg),
     [stock, idSucursal],
   );
+
+  const avisosVencimiento = useMemo(() => {
+    const prodMap = new Map(
+      stock
+        .filter((s) => s.idSucursal === idSucursal && s.activo)
+        .map((s) => [s.idProducto, s]),
+    );
+    return lotes
+      .filter(
+        (l) =>
+          l.idSucursal === idSucursal &&
+          l.cantidadRestanteKg > 0 &&
+          Boolean(l.fechaVencimiento) &&
+          prodMap.has(l.idProducto),
+      )
+      .map((l) => {
+        const diffDays = Math.ceil(
+          (new Date(`${l.fechaVencimiento}T00:00:00`).getTime() - Date.now()) / 86400000,
+        );
+        const prod = prodMap.get(l.idProducto)!;
+        return {
+          idLote: l.idLote,
+          idProducto: l.idProducto,
+          nombre: prod.nombre,
+          pesoBolsaKg: prod.pesoBolsaKg,
+          cantidadRestanteKg: l.cantidadRestanteKg,
+          fechaVencimiento: l.fechaVencimiento!,
+          diffDays,
+        };
+      })
+      .filter((x) => x.diffDays <= 30)
+      .sort((a, b) => a.diffDays - b.diffDays);
+  }, [lotes, stock, idSucursal]);
 
   const listaNotas = useMemo(
     () =>
@@ -131,6 +165,58 @@ export default function AnotacionesScreen() {
 
         {tab === 'NOTAS' ? (
           <>
+            {avisosVencimiento.length > 0 ? (
+              <Card mode="outlined" style={styles.card}>
+                <Card.Content style={styles.content}>
+                  <Text variant="titleMedium" style={styles.alertHeading}>
+                    Avisos automáticos de vencimiento ({avisosVencimiento.length})
+                  </Text>
+                  <Text variant="bodySmall" style={styles.muted}>
+                    Lotes activos vencidos o próximos a vencer dentro de los próximos 30 días.
+                  </Text>
+                  {avisosVencimiento.map((v) => {
+                    const vencido = v.diffDays < 0;
+                    return (
+                      <View
+                        key={`exp-${v.idLote}`}
+                        style={[styles.alertRow, vencido && styles.alertRowErr]}
+                      >
+                        <MaterialCommunityIcons
+                          name="calendar-alert"
+                          size={18}
+                          color={vencido ? COLORS.errText : COLORS.warnText}
+                        />
+                        <View style={styles.flex1}>
+                          <Text
+                            variant="bodyMedium"
+                            style={[
+                              styles.title,
+                              { color: vencido ? COLORS.errText : COLORS.warnText },
+                            ]}
+                          >
+                            {vencido ? 'Vencido' : 'Por vencer'}: {v.nombre} ({v.pesoBolsaKg} kg)
+                          </Text>
+                          <Text variant="bodySmall" style={styles.muted}>
+                            Lote #{v.idLote} ({v.cantidadRestanteKg.toFixed(2)} kg) · Vence{' '}
+                            {v.fechaVencimiento}
+                            {!vencido ? ` (en ${v.diffDays} días)` : ''}
+                          </Text>
+                        </View>
+                        <Button
+                          compact
+                          mode="outlined"
+                          onPress={() => router.push('/(encargado)/(tabs)/stock')}
+                          textColor={vencido ? COLORS.errText : COLORS.warnText}
+                        >
+                          Ver stock
+                        </Button>
+                      </View>
+                    );
+                  })}
+                </Card.Content>
+              </Card>
+            ) : null}
+
             {avisosBajoStock.length > 0 ? (
               <Card mode="outlined" style={styles.card}>
                 <Card.Content style={styles.content}>

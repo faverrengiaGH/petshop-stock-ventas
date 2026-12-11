@@ -309,7 +309,7 @@ export default function LoginScreen() {
                 </Text>
               </View>
 
-            {__DEV__ || USE_MOCKS ? (
+            {__DEV__ || USE_MOCKS || process.env.EXPO_PUBLIC_SHOW_DEMO_BUTTONS === 'true' ? (
               <View style={styles.demoSection}>
                 <Text variant="labelLarge" style={styles.demoTitle}>
                   Acceso rápido de prueba (temporal)
