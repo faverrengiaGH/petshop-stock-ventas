@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, Text } from 'react-native-paper';
+import { Button, Divider, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandLogo } from '../../../src/components/BrandLogo';
 import { ScreenBackground } from '../../../src/components/ScreenBackground';
@@ -127,9 +127,9 @@ export default function InicioScreen() {
         </View>
 
         {/* Cuadro de anotaciones arriba con scroll interno propio */}
-        <Card mode="outlined" style={styles.notesCard}>
+        <View style={styles.notesCard}>
           <View style={styles.notesHeader}>
-            <Text variant="titleMedium" style={styles.title}>
+            <Text variant="titleMedium" style={styles.title} numberOfLines={2}>
               Anotaciones ({notas.length}
               {avisosBajoStock.length > 0 ? ` · ${avisosBajoStock.length} stock bajo` : ''}
               {avisosVencimiento.length > 0 ? ` · ${avisosVencimiento.length} por vencer` : ''})
@@ -258,7 +258,7 @@ export default function InicioScreen() {
               </>
             )}
           </ScrollView>
-        </Card>
+        </View>
 
         {USE_GRID_ACTIONS ? (
           <View style={styles.gridBox}>
@@ -371,6 +371,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
@@ -452,6 +453,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   title: {
+    flex: 1,
     color: COLORS.text,
     fontWeight: '700',
   },
