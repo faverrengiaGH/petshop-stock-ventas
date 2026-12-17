@@ -1,164 +1,161 @@
+**English** | [Español](./README.es.md)
+
 # PetShop Gestión
 
-Sistema multi-sucursal de ventas y stock pensado para tiendas de alimentos para mascotas que compran mercadería en bolsas cerradas (con costos que varían por inflación) y la venden tanto cerrada como fraccionada por kilo o gramos.
+Multi-branch point-of-sale and inventory management system built for pet food stores that buy stock in closed bags (with costs shifting due to inflation) and sell both whole bags and loose fractions by kilogram or grams.
 
-Reemplaza el registro manual en papel o planillas por un flujo ágil en mostrador (móvil) y control administrativo en escritorio (web), con descuento de inventario por lotes **FIFO**, manejo de mermas y auditoría de cada operación crítica.
+It replaces paper logs and manual spreadsheets with a fast counter workflow on mobile and consolidated administration on desktop, using **FIFO** lot-based inventory tracking, shrinkage handling, and immutable audit trails for every critical operation.
 
-> **Nota sobre este repositorio:** esta es la **versión demo pública** destinada a portfolio y evaluación técnica. Incluye datos ficticios y accesos rápidos de prueba. Tras validar el sistema con el cliente, el desarrollo comercial continúa en un repositorio privado separado.
-
----
-
-## Origen y problema
-
-El proyecto nació a partir de un pedido real: el encargado de una tienda de mascotas no encontraba en el mercado una aplicación adaptada a su forma de trabajo. Llevaba el control diario con papel y lapicera, lo que le hacía perder tiempo en cada auditoría de stock, precisión al fraccionar bolsas y visibilidad sobre estadísticas útiles del negocio.
-
-A partir del relevamiento y la entrevista con el cliente se definieron cinco requisitos centrales que guiaron tanto la arquitectura como la interfaz:
-
-- **Valorización de stock FIFO:** registrar cada ingreso como un lote independiente y descontar siempre de las bolsas más viejas para conocer el costo real de cada venta.
-- **Accesibilidad:** interfaz clara y legible tanto en celular (uso con una sola mano en mostrador) como en computadora de escritorio.
-- **Agilidad en mostrador:** responder al instante al cobrar, delegando alertas y cálculos secundarios a procesos en segundo plano.
-- **Manejo entre sucursales:** roles separados, reportes consolidados y transferencias de mercadería sin distorsionar costos.
-- **Flexibilidad al vender:** permitir vender un mismo producto por bolsa cerrada, por kilo/gramos o por importe, además de admitir redondeos, promociones y correcciones auditadas.
+> **Notes on this repository:**
+> - This is the **public demo repository** maintained for portfolio and technical review. It uses fictional data and quick-access demo buttons. After validating the system with the client, ongoing commercial development moved to a separate private repository.
+> - **UI language:** the application interface itself is in **Spanish**, as it was built for a real pet shop in Argentina.
 
 ---
 
-## Probar el sistema
+## Origin and Problem
 
-### Opción 1: Stack completo con Docker (recomendada)
+This project started from a real request by a pet shop manager who could not find an off-the-shelf tool that matched how his store actually operated. He tracked daily activity with pen and paper, which cost time during every stock audit, reduced accuracy when weighing loose fractions, and left the business without reliable statistics.
 
-Requiere **Docker Desktop** activo. Levanta MySQL 8.4, Apache Kafka 3.9 (KRaft), la API REST, las migraciones, el seed de datos de prueba y la aplicación web en Nginx con un solo comando:
+From discovery and a client interview, five core requirements shaped both the architecture and the interface:
+
+- **FIFO inventory valuation:** record every stock intake as an independent lot and always deduct from the oldest bags first to compute the true cost of each sale.
+- **Accessibility:** clear, readable UI on both mobile (one-handed, thumb-first layout at the counter) and desktop.
+- **Counter speed:** respond immediately on checkout by offloading alerts and secondary metrics to background processing.
+- **Multi-branch management:** separated roles, consolidated reports, and branch-to-branch transfers without distorting costs.
+- **Flexible sales:** sell the same product by closed bag, kilograms/grams, or cash amount, with rounding, discounts, and audited edits/voids.
+
+---
+
+## Try the System
+
+### Option 1: Full stack with Docker (recommended)
+
+Requires **Docker Desktop** running. Spins up MySQL 8.4, Apache Kafka 3.9 (KRaft), the REST API, database migrations, the demo seed, and the web app served by Nginx with a single command:
 
 ```bash
 docker compose -f docker-compose.demo.yml up -d --build
 ```
 
-Una vez iniciado (la primera vez tarda alrededor de 1 minuto):
+Once running (first startup takes roughly 1 minute):
 
-- **Aplicación web:** `http://localhost:8081`
-- **API REST:** `http://localhost:3000/api/v1` (`GET /health` para verificar estado)
+- **Web app:** `http://localhost:8081`
+- **REST API:** `http://localhost:3000/api/v1` (`GET /health` for readiness)
 
-Para detener y eliminar los contenedores:
+To stop and remove the containers:
 
 ```bash
 docker compose -f docker-compose.demo.yml down
 ```
 
-### Opción 2: Solo frontend en modo demo (sin Docker)
+### Option 2: Frontend-only in mock mode (no Docker)
 
-Si solo querés revisar la interfaz y los flujos con datos locales en memoria (requiere **Node.js 20+**):
+To explore the UI and flows locally with in-memory mock data (requires **Node.js 20+**):
 
 ```bash
 cd apps/mobile-web
 npm install
-```
-
-En Windows PowerShell:
-
-```powershell
-$env:EXPO_PUBLIC_USE_MOCKS="true"
-$env:EXPO_PUBLIC_SHOW_DEMO_BUTTONS="true"
-npm run web
-```
-
-En macOS / Linux:
-
-```bash
 EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npm run web
 ```
 
-### Cuentas de prueba
+*(On Windows PowerShell, set `$env:EXPO_PUBLIC_USE_MOCKS="true"` and `$env:EXPO_PUBLIC_SHOW_DEMO_BUTTONS="true"` before `npm run web`.)*
 
-La pantalla de ingreso incluye **botones de acceso rápido** (`Encargado` y `Admin`). También podés iniciar sesión manualmente (contraseña `password123` para todas las cuentas de demo):
+### Option 3: Static preview on Vercel (mock mode, no database)
 
-| Rol | Email | Nombre | Alcance |
+This repository includes a root [`vercel.json`](./vercel.json) preconfigured to export the Expo Web frontend in in-memory mock mode (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`) with SPA rewrites and security headers. Importing the repository into Vercel works out of the box with no extra environment variables.
+
+### Demo Accounts
+
+The login screen includes **quick-access demo buttons** (`Encargado` and `Admin`). You can also sign in manually (password `password123` for all demo accounts):
+
+| Role | Email | Name | Scope |
 | :--- | :--- | :--- | :--- |
-| `ADMINISTRADOR` | `admin@tienda.com` | Fausto Verrengia | Todas las sucursales |
+| `ADMINISTRADOR` | `admin@tienda.com` | Fausto Verrengia | All branches |
 | `ENCARGADO` | `encargado@tienda.com` | Fulano Pérez | Sucursal Centro |
 | `ENCARGADO` | `norte@tienda.com` | Sofía Martínez | Sucursal Norte |
 
 ---
 
-## Capturas de pantalla
+## Screenshots
 
-### Vista móvil (mostrador, diseño "pulgar primero")
+### Mobile view (counter, "thumb-first" layout)
 
-| Login | Inicio (Anotaciones y grilla 2×2) | Proveedores (Llamar y WhatsApp) |
+| Login | Home (Notes and 2×2 action grid) | Suppliers (Call & WhatsApp) |
 | :---: | :---: | :---: |
-| ![Login móvil](./docs/screenshots/login-mobile.png) | ![Inicio móvil](./docs/screenshots/inicio-mobile.png) | ![Proveedores móvil](./docs/screenshots/proveedores-mobile.png) |
+| ![Mobile login](./docs/screenshots/login-mobile.png) | ![Mobile home](./docs/screenshots/inicio-mobile.png) | ![Mobile suppliers](./docs/screenshots/proveedores-mobile.png) |
 
-### Vista escritorio (tienda web y panel de administración)
+### Desktop view (web storefront and admin panel)
 
-**Punto de venta (Vender)**  
-![Vender escritorio](./docs/screenshots/vender-desktop.png)
+**Point of sale (`Vender`)**  
+![Desktop POS](./docs/screenshots/vender-desktop.png)
 
-**Stock y lotes FIFO (`Ver bolsas` con ajuste directo por lote)**  
-![Stock FIFO escritorio](./docs/screenshots/stock-fifo-desktop.png)
+**Stock and FIFO lots (`Ver bolsas` with direct per-lot adjustment)**  
+![Desktop FIFO stock](./docs/screenshots/stock-fifo-desktop.png)
 
-**Reportes consolidados y desglose por sucursal (Administrador)**  
-![Reportes escritorio](./docs/screenshots/admin-reportes-desktop.png)
-
----
-
-## Funcionalidades principales
-
-- **Ventas flexibles con FIFO automático:** venta por bolsa cerrada, kilos/gramos o importe, con selección de método de pago (Efectivo, Transferencia, Débito o Crédito). Descuenta primero de los lotes más antiguos y guarda el costo exacto de cada lote consumido.
-- **Cierre de bolsa y mermas:** opción *Terminar bolsa* durante la venta para registrar en la misma transacción el remanente virtual sobrante al vaciar una bolsa abierta, sin distorsionar ventas ni márgenes.
-- **Stock por lotes y vencimientos:** visualización de valorización FIFO total, detalle de bolsas restantes por precio (*Ver bolsas*), ajuste de stock físico por lote y alertas automáticas de stock bajo o lotes próximos a vencer.
-- **Edición y anulación de ventas:** ambas acciones exigen un motivo obligatorio y quedan registradas en auditoría. Al anular una venta, los kilos se devuelven a los mismos lotes FIFO originales.
-- **Transferencias entre sucursales:** envío de mercadería desde el panel de administrador por bolsas o por kilos, descontando FIFO en origen y conservando el costo original en destino.
-- **Contacto directo a proveedores:** agenda por sucursal con botones para iniciar llamada (`tel:`) o abrir WhatsApp (`wa.me`) con normalización automática de números locales.
-- **Historial de precios y reportes:** registro de aumentos/bajas de precios, carga de gastos fijos, anotaciones internas del administrador hacia cada sucursal y cálculo de rentabilidad neta real (consolidado o por sucursal).
+**Consolidated reports and branch breakdown (Admin)**  
+![Desktop admin reports](./docs/screenshots/admin-reportes-desktop.png)
 
 ---
 
-## Arquitectura
+## Key Features
 
-![Arquitectura del sistema](./docs/screenshots/arquitectura.png)
-
-El sistema está organizado en tres capas clásicas más mensajería asíncrona:
-
-1. **Presentación (`apps/mobile-web`):** una sola base de código en React Native + Expo. Se adapta a móvil (navegación inferior y controles alcanzables con una mano) y a escritorio (barra lateral y tarjetas tipo tienda). En la demo Docker, Nginx sirve la SPA web y la app móvil consume la API directamente.
-2. **Lógica de negocio (`services/api`):** monolito modular en Node.js + Express 5 con autenticación JWT, hash de contraseñas con `scrypt`, aislamiento multi-tenant y validación de payloads con Zod.
-3. **Datos y eventos:** MySQL 8.4 (InnoDB) vía Prisma ORM con transacciones ACID y bloqueo pesimista (`SELECT ... FOR UPDATE`) para evitar sobreventas concurrentes. Al confirmar una venta, se publica `venta.registrada` en Apache Kafka para que un consumidor en segundo plano actualice métricas diarias y genere alertas de stock bajo sin frenar la caja.
-
----
-
-## Seguridad y roles (modelo B2B)
-
-- **Dos roles con aislamiento multi-tenant:** `ADMINISTRADOR` accede a todas las sucursales de su organización (reportes, transferencias, cambios de precios, anotaciones y auditoría global); `ENCARGADO` opera únicamente su sucursal asignada.
-- **Sin auto-registro público:** las cuentas de administrador las provisiona el equipo técnico (en esta etapa mediante scripts) y cada administrador da de alta a sus propios encargados. Esto reduce la superficie de ataque, evita cuentas automáticas y asegura un onboarding acompañado para cada comercio.
-- **Trazabilidad:** contraseñas hasheadas con `scrypt`, sesiones firmadas con JWT, validación de entradas con Zod y cabeceras HTTP con Helmet. Las operaciones sensibles (edición/anulación de ventas, ajustes de stock, transferencias y cambios de precio) quedan registradas de forma inmutable.
-
-*(En el repositorio privado comercial se incorpora además un panel interno de Super-Admin para alta guiada de organizaciones, recuperación asistida de acceso y pausa/reactivación de cuentas.)*
+- **Flexible sales with automatic FIFO:** sell by closed bag, kilograms/grams, or amount, with payment method selection (cash, transfer, debit, or credit). Automatically deducts from the oldest active lots and records the exact cost of each consumed lot.
+- **Bag closure and shrinkage:** the *Terminar bolsa* option during checkout clears any remaining virtual discrepancy when a physical bag runs empty, logging an audited shrinkage adjustment within the same transaction without distorting sales figures.
+- **Lot-level stock and expirations:** total FIFO valuation, per-price bag breakdown (*Ver bolsas*), physical stock adjustments per lot, and automatic alerts for low stock or lots nearing expiration.
+- **Sale editing and voiding:** both require a mandatory reason and are written to an audit log. Voiding a sale restores the exact kilograms back to the original FIFO lots.
+- **Branch-to-branch transfers:** move stock from the admin panel by bags or kilograms, deducting FIFO at the source branch and preserving the original cost at the destination.
+- **Direct supplier contact:** per-branch directory with one-tap call (`tel:`) and WhatsApp (`wa.me`) actions, including automatic normalization for local Argentine phone numbers.
+- **Price history and reporting:** tracks price increases/decreases, fixed expenses, admin-to-branch notes, and real net profitability (consolidated or per branch).
 
 ---
 
-## Stack tecnológico
+## Architecture
 
-| Capa | Tecnología |
+![System architecture](./docs/screenshots/arquitectura.png)
+
+The system follows a classic three-layer architecture paired with asynchronous event messaging:
+
+1. **Presentation (`apps/mobile-web`):** single codebase in React Native + Expo. Adapts to mobile (bottom navigation and one-handed controls) and desktop (left sidebar and storefront-style cards). In the Docker demo, Nginx serves the compiled web SPA while the mobile app talks directly to the API.
+2. **Business logic (`services/api`):** modular monolith in Node.js + Express 5 with JWT authentication, `scrypt` password hashing, multi-tenant isolation, and Zod payload validation.
+3. **Data and events:** MySQL 8.4 (InnoDB) via Prisma ORM using ACID transactions and row-level locking (`SELECT ... FOR UPDATE`) to prevent concurrent overselling. After a sale commits, `venta.registrada` is published to Apache Kafka so a background consumer updates daily metrics and raises low-stock alerts without blocking the counter.
+
+---
+
+## Security and Roles (B2B Model)
+
+- **Two roles with multi-tenant isolation:** `ADMINISTRADOR` has access to all branches within their organization (reports, transfers, price changes, notes, and global audit logs); `ENCARGADO` is strictly scoped to their assigned branch.
+- **No public self-signup:** administrator accounts are provisioned by the team (currently via scripts), and each admin manages their own branch managers. This shrinks the attack surface, prevents automated spam accounts, and ensures guided onboarding for real stores.
+- **Traceability:** passwords hashed with `scrypt`, JWT-signed sessions, Zod input validation, and Helmet HTTP headers. Sensitive operations (sale edits/voids, stock adjustments, transfers, and price changes) are recorded immutably.
+
+*(The private commercial repository adds an internal Super-Admin panel for guided organization onboarding, assisted password recovery, and account pause/reactivation.)*
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
 | :--- | :--- |
-| Frontend (móvil y web) | React Native, Expo, Expo Router, React Native Paper |
-| Lenguaje | TypeScript (frontend y backend) |
+| Frontend (mobile & web) | React Native, Expo, Expo Router, React Native Paper |
+| Language | TypeScript (frontend and backend) |
 | Backend / API | Node.js, Express 5, Zod |
-| Base de datos y ORM | MySQL 8.4 (InnoDB), Prisma ORM |
-| Seguridad | JWT, `scrypt`, Helmet, aislamiento multi-tenant |
-| Mensajería asíncrona | Apache Kafka 3.9 (KRaft), KafkaJS |
-| Contenedores y servido web | Docker, Docker Compose, Nginx |
+| Database & ORM | MySQL 8.4 (InnoDB), Prisma ORM |
+| Security | JWT, `scrypt`, Helmet, multi-tenant isolation |
+| Async messaging | Apache Kafka 3.9 (KRaft), KafkaJS |
+| Containers & web serving | Docker, Docker Compose, Nginx |
 
 ---
 
-## Metodología y uso de la documentación
+## Methodology and Documentation
 
-La documentación no se escribió al final como entrega formal, sino que funcionó como **base viva de coordinación** durante todo el desarrollo, dividiendo el trabajo en paralelo entre frontend y backend mediante ramas y Pull Requests en GitHub:
+Documentation was not written at the end as a formality; it acted as a **living source of truth** to coordinate parallel frontend and backend work through GitHub branches and Pull Requests:
 
-1. **Wireframes antes del código:** las pantallas se diseñaron a partir de los casos de uso relevados para alinear flujos antes de implementar.
-2. **Contratos compartidos:** [`PRODUCT.md`](./PRODUCT.md), [`DESIGN.md`](./DESIGN.md), [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) y los registros de decisión ([`docs/decisions.md`](./docs/decisions.md)) permitieron avanzar en ambos frentes sin suponer payloads ni duplicar reglas.
-3. **Ciclo iterativo con contexto actualizado:** al cierre de cada iteración (implementación, pruebas y ajuste) se actualizaba la documentación interna, las reglas de `AGENTS.md` y un brief corto de cambios para mantener sincronizado el contexto del proyecto y los agentes de desarrollo asistido (Google Antigravity), evitando errores de integración.
-4. **Verificación continua:** la IA propuso implementaciones y revisiones, pero cada regla de negocio, cálculo FIFO y decisión de diseño se validó con `tsc --noEmit`, 36 tests automatizados de backend (8 suites) y pruebas end-to-end en navegador real.
+1. **Wireframes before code:** screens were designed from documented use cases to align flows before implementation.
+2. **Shared contracts:** [`PRODUCT.md`](./docs/en/PRODUCT.md), [`DESIGN.md`](./docs/en/DESIGN.md), [`API_CONTRACT.md`](./docs/en/API_CONTRACT.md), and architecture decision records ([`decisions.md`](./docs/en/decisions.md)) let both tracks move forward without guessing payloads or duplicating rules.
+3. **Iterative loop with live context:** at the end of each iteration (build, test, refine), internal docs, `AGENTS.md` rules, and a short sync brief were updated to keep both the repository and AI-assisted development agents (Google Antigravity) aligned, cutting down integration bugs.
+4. **Continuous verification:** while AI assisted with proposals and reviews, every business rule, FIFO calculation, and design choice was verified with `tsc --noEmit`, 36 automated backend tests (8 suites), and end-to-end checks in a real browser.
 
 ---
 
-## Desarrollo local y pruebas
+## Local Development and Tests
 
 ### Backend (`services/api`)
 
@@ -172,7 +169,7 @@ npm run db:seed
 npm run dev
 ```
 
-Pruebas automatizadas (36 tests en 8 suites) y chequeo de tipos:
+Automated tests (36 tests across 8 suites) and type-checking:
 
 ```bash
 npm run typecheck
@@ -188,28 +185,29 @@ npm run typecheck
 npm run web
 ```
 
-Para ejecutarlo en un celular físico con **Expo Go**, usar `npx expo start --lan --port 8082` definiendo `EXPO_PUBLIC_API_URL=http://<TU_IP_LOCAL>:3000/api/v1`.
+To run on a physical phone with **Expo Go**, use `npx expo start --lan --port 8082` with `EXPO_PUBLIC_API_URL=http://<YOUR_LOCAL_IP>:3000/api/v1`.
 
 ---
 
-## Documentación técnica
+## Technical Documentation
 
-| Archivo | Contenido |
-| :--- | :--- |
-| [`PRODUCT.md`](./PRODUCT.md) | Contexto del producto, roles, reglas de negocio y alcance |
-| [`DESIGN.md`](./DESIGN.md) | Sistema de diseño, paleta, contraste y tipografía |
-| [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) | Endpoints REST, payloads y códigos de error |
-| [`docs/decisions.md`](./docs/decisions.md) | Registro de decisiones de arquitectura (ADRs) |
-| [`docs/PROYECTO_COMPLETO.md`](./docs/PROYECTO_COMPLETO.md) | Especificación funcional completa y relevamiento |
-| [`docs/WIREFRAMES.md`](./docs/WIREFRAMES.md) | Mapa de navegación y wireframes de pantallas |
+| Document (English) | Document (Spanish) | Contents |
+| :--- | :--- | :--- |
+| [`docs/en/PRODUCT.md`](./docs/en/PRODUCT.md) | [`PRODUCT.md`](./PRODUCT.md) | Product context, roles, domain rules, and scope |
+| [`docs/en/DESIGN.md`](./docs/en/DESIGN.md) | [`DESIGN.md`](./DESIGN.md) | Design system, palette, contrast, and typography |
+| [`docs/en/API_CONTRACT.md`](./docs/en/API_CONTRACT.md) | [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) | REST endpoints, payloads, and error codes |
+| [`docs/en/decisions.md`](./docs/en/decisions.md) | [`docs/decisions.md`](./docs/decisions.md) | Architecture Decision Records (ADRs) |
+| [`docs/en/GIT_WORKFLOW.md`](./docs/en/GIT_WORKFLOW.md) | [`docs/GIT_WORKFLOW.md`](./docs/GIT_WORKFLOW.md) | Branching, commits, and parallel workflow |
+| — | [`docs/PROYECTO_COMPLETO.md`](./docs/PROYECTO_COMPLETO.md) | Full academic specification and interview (ES) |
+| — | [`docs/WIREFRAMES.md`](./docs/WIREFRAMES.md) | Navigation map and wireframes (ES) |
 
 ---
 
-## Autores
+## Authors
 
-- **Fausto Verrengia** — Frontend y Diseño
-- **Valentín Lasso** — Backend y Base de Datos
+- **Fausto Verrengia** — Frontend & Design
+- **Valentín Lasso** — Backend & Database
 
-Las decisiones técnicas, de arquitectura y de producto fueron tomadas en conjunto; la división por áreas respondió únicamente a una cuestión de organización y flujo de trabajo en paralelo.
+All technical, architectural, and product decisions were made jointly; splitting implementation by area was strictly for organization and parallel workflow.
 
-Proyecto desarrollado para Práctica Profesionalizante 2 — Instituto de Estudios Superiores de Santa Fe (2026).
+Built for *Práctica Profesionalizante 2* — Instituto de Estudios Superiores de Santa Fe (2026).
