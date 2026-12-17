@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd apps/mobile-web && npm install --no-audit --no-fund --legacy-peer-deps",
-  "buildCommand": "cd apps/mobile-web && EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npx expo export --platform web",
-  "outputDirectory": "apps/mobile-web/dist",
+  "installCommand": "npm ci",
+  "buildCommand": "EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npx expo export --platform web",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/(.*)",

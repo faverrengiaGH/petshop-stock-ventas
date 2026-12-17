@@ -61,7 +61,7 @@ EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npm run web
 
 ### Option 3: Static preview on Vercel (mock mode, no database)
 
-This repository includes a root [`vercel.json`](./vercel.json) preconfigured to export the Expo Web frontend in in-memory mock mode (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`) with SPA rewrites and security headers. Importing the repository into Vercel works out of the box with no extra environment variables.
+[`apps/mobile-web/vercel.json`](./apps/mobile-web/vercel.json) is preconfigured to export Expo Web in in-memory mock mode (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`) with SPA rewrites and security headers. Import the repository into Vercel and set **Root Directory** to `apps/mobile-web` (no extra environment variables required).
 
 ### Demo Accounts
 

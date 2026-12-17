@@ -70,7 +70,7 @@ EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npm run web
 
 ### Opción 3: Despliegue estático en Vercel (modo mock, sin base de datos)
 
-El repositorio incluye un [`vercel.json`](./vercel.json) en la raíz ya configurado para compilar el frontend Expo Web en modo mock (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`), con rewrites SPA y cabeceras de seguridad. Al importar el repo en Vercel funciona directo sin variables extra.
+[`apps/mobile-web/vercel.json`](./apps/mobile-web/vercel.json) ya está configurado para compilar Expo Web en modo mock (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`), con rewrites SPA y cabeceras de seguridad. Importá el repositorio en Vercel y configurá **Root Directory** en `apps/mobile-web` (sin variables extra).
 
 ### Cuentas de prueba
 
