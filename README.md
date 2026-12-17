@@ -4,7 +4,21 @@ Sistema multi-sucursal de ventas y stock pensado para tiendas de alimentos para 
 
 Reemplaza el registro manual en papel o planillas por un flujo ágil en mostrador (móvil) y control administrativo en escritorio (web), con descuento de inventario por lotes **FIFO**, manejo de mermas y auditoría de cada operación crítica.
 
-> **Nota sobre este repositorio:** esta es la **versión demo pública** destinada a portfolio y evaluación técnica. Incluye datos ficticios y accesos rápidos de prueba. El desarrollo comercial del producto continúa en un repositorio privado separado.
+> **Nota sobre este repositorio:** esta es la **versión demo pública** destinada a portfolio y evaluación técnica. Incluye datos ficticios y accesos rápidos de prueba. Tras validar el sistema con el cliente, el desarrollo comercial continúa en un repositorio privado separado.
+
+---
+
+## Origen y problema
+
+El proyecto nació a partir de un pedido real: el encargado de una tienda de mascotas no encontraba en el mercado una aplicación adaptada a su forma de trabajo. Llevaba el control diario con papel y lapicera, lo que le hacía perder tiempo en cada auditoría de stock, precisión al fraccionar bolsas y visibilidad sobre estadísticas útiles del negocio.
+
+A partir del relevamiento y la entrevista con el cliente se definieron cinco requisitos centrales que guiaron tanto la arquitectura como la interfaz:
+
+- **Valorización de stock FIFO:** registrar cada ingreso como un lote independiente y descontar siempre de las bolsas más viejas para conocer el costo real de cada venta.
+- **Accesibilidad:** interfaz clara y legible tanto en celular (uso con una sola mano en mostrador) como en computadora de escritorio.
+- **Agilidad en mostrador:** responder al instante al cobrar, delegando alertas y cálculos secundarios a procesos en segundo plano.
+- **Manejo entre sucursales:** roles separados, reportes consolidados y transferencias de mercadería sin distorsionar costos.
+- **Flexibilidad al vender:** permitir vender un mismo producto por bolsa cerrada, por kilo/gramos o por importe, además de admitir redondeos, promociones y correcciones auditadas.
 
 ---
 
@@ -109,6 +123,16 @@ El sistema está organizado en tres capas clásicas más mensajería asíncrona:
 
 ---
 
+## Seguridad y roles (modelo B2B)
+
+- **Dos roles con aislamiento multi-tenant:** `ADMINISTRADOR` accede a todas las sucursales de su organización (reportes, transferencias, cambios de precios, anotaciones y auditoría global); `ENCARGADO` opera únicamente su sucursal asignada.
+- **Sin auto-registro público:** las cuentas de administrador las provisiona el equipo técnico (en esta etapa mediante scripts) y cada administrador da de alta a sus propios encargados. Esto reduce la superficie de ataque, evita cuentas automáticas y asegura un onboarding acompañado para cada comercio.
+- **Trazabilidad:** contraseñas hasheadas con `scrypt`, sesiones firmadas con JWT, validación de entradas con Zod y cabeceras HTTP con Helmet. Las operaciones sensibles (edición/anulación de ventas, ajustes de stock, transferencias y cambios de precio) quedan registradas de forma inmutable.
+
+*(En el repositorio privado comercial se incorpora además un panel interno de Super-Admin para alta guiada de organizaciones, recuperación asistida de acceso y pausa/reactivación de cuentas.)*
+
+---
+
 ## Stack tecnológico
 
 | Capa | Tecnología |
@@ -120,6 +144,17 @@ El sistema está organizado en tres capas clásicas más mensajería asíncrona:
 | Seguridad | JWT, `scrypt`, Helmet, aislamiento multi-tenant |
 | Mensajería asíncrona | Apache Kafka 3.9 (KRaft), KafkaJS |
 | Contenedores y servido web | Docker, Docker Compose, Nginx |
+
+---
+
+## Metodología y uso de la documentación
+
+La documentación no se escribió al final como entrega formal, sino que funcionó como **base viva de coordinación** durante todo el desarrollo, dividiendo el trabajo en paralelo entre frontend y backend mediante ramas y Pull Requests en GitHub:
+
+1. **Wireframes antes del código:** las pantallas se diseñaron a partir de los casos de uso relevados para alinear flujos antes de implementar.
+2. **Contratos compartidos:** [`PRODUCT.md`](./PRODUCT.md), [`DESIGN.md`](./DESIGN.md), [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) y los registros de decisión ([`docs/decisions.md`](./docs/decisions.md)) permitieron avanzar en ambos frentes sin suponer payloads ni duplicar reglas.
+3. **Ciclo iterativo con contexto actualizado:** al cierre de cada iteración (implementación, pruebas y ajuste) se actualizaba la documentación interna, las reglas de `AGENTS.md` y un brief corto de cambios para mantener sincronizado el contexto del proyecto y los agentes de desarrollo asistido (Google Antigravity), evitando errores de integración.
+4. **Verificación continua:** la IA propuso implementaciones y revisiones, pero cada regla de negocio, cálculo FIFO y decisión de diseño se validó con `tsc --noEmit`, 36 tests automatizados de backend (8 suites) y pruebas end-to-end en navegador real.
 
 ---
 
