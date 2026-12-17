@@ -210,4 +210,6 @@ Para ejecutarlo en un celular físico con **Expo Go**, usar `npx expo start --la
 - **Fausto Verrengia** — Frontend y Diseño
 - **Valentín Lasso** — Backend y Base de Datos
 
+Las decisiones técnicas, de arquitectura y de producto fueron tomadas en conjunto; la división por áreas respondió únicamente a una cuestión de organización y flujo de trabajo en paralelo.
+
 Proyecto desarrollado para Práctica Profesionalizante 2 — Instituto de Estudios Superiores de Santa Fe (2026).
