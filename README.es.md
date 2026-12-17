@@ -2,6 +2,8 @@
 
 # PetShop Gestión
 
+**[Demo en vivo (Vercel, datos en memoria)](https://petshop-gestion-sf.vercel.app/)** — no hace falta crear cuenta; usá los botones rápidos `Encargado` o `Admin`.
+
 Sistema multi-sucursal de ventas y stock pensado para tiendas de alimentos para mascotas que compran mercadería en bolsas cerradas (con costos que varían por inflación) y la venden tanto cerrada como fraccionada por kilo o gramos.
 
 Reemplaza el registro manual en papel o planillas por un flujo ágil en mostrador (móvil) y control administrativo en escritorio (web), con descuento de inventario por lotes **FIFO**, manejo de mermas y auditoría de cada operación crítica.
@@ -26,7 +28,14 @@ A partir del relevamiento y la entrevista con el cliente se definieron cinco req
 
 ## Probar el sistema
 
-### Opción 1: Stack completo con Docker (recomendada)
+### Opción 1: Demo en vivo (sin instalar nada)
+
+Abrí **[petshop-gestion-sf.vercel.app](https://petshop-gestion-sf.vercel.app/)** y tocá **Encargado** o **Admin** en la pantalla de ingreso.
+
+- Corre el frontend Expo Web compilado en **modo mock en memoria** (sin backend ni base de datos).
+- Los cambios son locales a tu sesión y se reinician al recargar la página.
+
+### Opción 2: Stack completo con Docker (base real y Kafka)
 
 Requiere **Docker Desktop** activo. Levanta MySQL 8.4, Apache Kafka 3.9 (KRaft), la API REST, las migraciones, el seed de datos de prueba y la aplicación web en Nginx con un solo comando:
 
@@ -45,7 +54,7 @@ Para detener y eliminar los contenedores:
 docker compose -f docker-compose.demo.yml down
 ```
 
-### Opción 2: Solo frontend en modo demo (sin Docker)
+### Opción 3: Solo frontend en modo demo local (sin Docker)
 
 Si solo querés revisar la interfaz y los flujos con datos locales en memoria (requiere **Node.js 20+**):
 
@@ -68,7 +77,7 @@ En macOS / Linux:
 EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npm run web
 ```
 
-### Opción 3: Despliegue estático en Vercel (modo mock, sin base de datos)
+### Opción 4: Desplegar tu propia preview estática en Vercel
 
 [`apps/mobile-web/vercel.json`](./apps/mobile-web/vercel.json) ya está configurado para compilar Expo Web en modo mock (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`), con rewrites SPA y cabeceras de seguridad. Importá el repositorio en Vercel y configurá **Root Directory** en `apps/mobile-web` (sin variables extra).
 

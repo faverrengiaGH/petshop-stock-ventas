@@ -2,6 +2,8 @@
 
 # PetShop Gestión
 
+**[Live Demo (Vercel, in-memory mock data)](https://petshop-gestion-sf.vercel.app/)** — no login credentials required; use the quick-access `Encargado` or `Admin` buttons.
+
 Multi-branch point-of-sale and inventory management system built for pet food stores that buy stock in closed bags (with costs shifting due to inflation) and sell both whole bags and loose fractions by kilogram or grams.
 
 It replaces paper logs and manual spreadsheets with a fast counter workflow on mobile and consolidated administration on desktop, using **FIFO** lot-based inventory tracking, shrinkage handling, and immutable audit trails for every critical operation.
@@ -28,7 +30,14 @@ From discovery and a client interview, five core requirements shaped both the ar
 
 ## Try the System
 
-### Option 1: Full stack with Docker (recommended)
+### Option 1: Live demo (no setup)
+
+Open **[petshop-gestion-sf.vercel.app](https://petshop-gestion-sf.vercel.app/)** and click **Encargado** or **Admin** on the login screen.
+
+- Runs the compiled Expo Web frontend in **in-memory mock mode** (no backend or database required).
+- Changes are local to your browser session and reset on reload.
+
+### Option 2: Full stack with Docker (real database & Kafka)
 
 Requires **Docker Desktop** running. Spins up MySQL 8.4, Apache Kafka 3.9 (KRaft), the REST API, database migrations, the demo seed, and the web app served by Nginx with a single command:
 
@@ -47,7 +56,7 @@ To stop and remove the containers:
 docker compose -f docker-compose.demo.yml down
 ```
 
-### Option 2: Frontend-only in mock mode (no Docker)
+### Option 3: Frontend-only in mock mode locally (no Docker)
 
 To explore the UI and flows locally with in-memory mock data (requires **Node.js 20+**):
 
@@ -59,7 +68,7 @@ EXPO_PUBLIC_USE_MOCKS=true EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true npm run web
 
 *(On Windows PowerShell, set `$env:EXPO_PUBLIC_USE_MOCKS="true"` and `$env:EXPO_PUBLIC_SHOW_DEMO_BUTTONS="true"` before `npm run web`.)*
 
-### Option 3: Static preview on Vercel (mock mode, no database)
+### Option 4: Deploy your own static preview on Vercel
 
 [`apps/mobile-web/vercel.json`](./apps/mobile-web/vercel.json) is preconfigured to export Expo Web in in-memory mock mode (`EXPO_PUBLIC_USE_MOCKS=true`, `EXPO_PUBLIC_SHOW_DEMO_BUTTONS=true`) with SPA rewrites and security headers. Import the repository into Vercel and set **Root Directory** to `apps/mobile-web` (no extra environment variables required).
 
