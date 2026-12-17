@@ -1,13 +1,34 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
 import { ScreenBackground } from '../../src/components/ScreenBackground';
 import { useAuth } from '../../src/context/AuthContext';
 import { useStore } from '../../src/context/StoreContext';
 import { useDeviceFontScale } from '../../src/hooks/useDeviceFontScale';
 import { COLORS, getPageScrollStyle, NEUMORPHIC } from '../../src/theme/theme';
+
+function buildCallUrl(rawPhone: string): string | null {
+  const trimmed = rawPhone.trim();
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 6) return null;
+  return `tel:${hasPlus ? '+' : ''}${digits}`;
+}
+
+function buildWhatsAppUrl(rawPhone: string, nombre: string): string | null {
+  let digits = rawPhone.replace(/\D/g, '');
+  if (digits.length < 8) return null;
+  // Normalización para números argentinos locales (ej. 342-555-0142 o 0342-555-0142)
+  if (digits.startsWith('0') && digits.length === 11) {
+    digits = `549${digits.slice(1)}`;
+  } else if (digits.length === 10 && !digits.startsWith('54')) {
+    digits = `549${digits}`;
+  }
+  const msg = encodeURIComponent(`Hola ${nombre.trim()}, te contacto desde PetShop Gestión.`);
+  return `https://wa.me/${digits}?text=${msg}`;
+}
 
 export default function AnotacionesScreen() {
   const { usuario } = useAuth();
@@ -135,6 +156,32 @@ export default function AnotacionesScreen() {
     }
   }
 
+  async function handleCall(nombre: string, telefono: string) {
+    const url = buildCallUrl(telefono);
+    if (!url) {
+      setSnack('Número de teléfono inválido para llamar.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setSnack(`No se pudo iniciar la llamada a ${nombre}.`);
+    }
+  }
+
+  async function handleWhatsApp(nombre: string, telefono: string) {
+    const url = buildWhatsAppUrl(telefono, nombre);
+    if (!url) {
+      setSnack('Número de teléfono inválido para WhatsApp.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setSnack(`No se pudo abrir WhatsApp para ${nombre}.`);
+    }
+  }
+
   return (
     <ScreenBackground variant="light">
       <ScrollView
@@ -159,7 +206,7 @@ export default function AnotacionesScreen() {
           }}
           buttons={[
             { value: 'NOTAS', label: 'Notas' },
-            { value: 'CONTACTOS', label: 'Contactos' },
+            { value: 'CONTACTOS', label: 'Proveedores' },
           ]}
         />
 
@@ -348,7 +395,7 @@ export default function AnotacionesScreen() {
             <Card mode="outlined" style={styles.card}>
               <Card.Content style={styles.content}>
                 <Text variant="titleMedium" style={styles.title}>
-                  Nuevo contacto
+                  Nuevo proveedor / contacto
                 </Text>
                 <TextInput
                   label="Nombre / Empresa *"
@@ -379,32 +426,68 @@ export default function AnotacionesScreen() {
               </Card.Content>
             </Card>
 
-            {listaContactos.map((c) => (
-              <Card key={c.idContacto} mode="outlined" style={styles.card}>
+            {listaContactos.length === 0 ? (
+              <Card mode="outlined" style={styles.card}>
                 <Card.Content style={styles.content}>
-                  <Text variant="titleMedium" style={styles.title}>
-                    {c.nombre}
+                  <Text variant="bodyMedium" style={styles.muted}>
+                    No hay proveedores o contactos guardados en esta sucursal.
                   </Text>
-                  <Text variant="bodyLarge" style={styles.phoneText}>
-                    {c.telefono}
-                  </Text>
-                  {c.detalle ? (
-                    <Text variant="bodySmall" style={styles.muted}>
-                      {c.detalle}
-                    </Text>
-                  ) : null}
-                  <View style={styles.rowEnd}>
-                    <Button
-                      compact
-                      textColor={COLORS.errText}
-                      onPress={() => eliminarContacto(c.idContacto)}
-                    >
-                      Eliminar
-                    </Button>
-                  </View>
                 </Card.Content>
               </Card>
-            ))}
+            ) : (
+              listaContactos.map((c) => (
+                <Card key={c.idContacto} mode="outlined" style={styles.card}>
+                  <Card.Content style={styles.content}>
+                    <Text variant="titleMedium" style={styles.title}>
+                      {c.nombre}
+                    </Text>
+                    <Text variant="bodyLarge" style={styles.phoneText}>
+                      {c.telefono}
+                    </Text>
+                    {c.detalle ? (
+                      <Text variant="bodySmall" style={styles.muted}>
+                        {c.detalle}
+                      </Text>
+                    ) : null}
+                    <View style={styles.contactActionsRow}>
+                      <View style={styles.contactPrimaryActions}>
+                        <Button
+                          mode="outlined"
+                          icon="phone-outline"
+                          compact
+                          accessibilityLabel={`Llamar a ${c.nombre}`}
+                          onPress={() => handleCall(c.nombre, c.telefono)}
+                          contentStyle={styles.contactBtnContent}
+                          style={styles.callBtn}
+                          textColor={COLORS.primary}
+                        >
+                          Llamar
+                        </Button>
+                        <Button
+                          mode="contained"
+                          icon="whatsapp"
+                          compact
+                          accessibilityLabel={`Enviar WhatsApp a ${c.nombre}`}
+                          onPress={() => handleWhatsApp(c.nombre, c.telefono)}
+                          contentStyle={styles.contactBtnContent}
+                          buttonColor="#0F6D5E"
+                          textColor="#FFFFFF"
+                        >
+                          WhatsApp
+                        </Button>
+                      </View>
+                      <Button
+                        compact
+                        textColor={COLORS.errText}
+                        onPress={() => eliminarContacto(c.idContacto)}
+                      >
+                        Eliminar
+                      </Button>
+                    </View>
+                  </Card.Content>
+                </Card>
+              ))
+            )}
           </>
         )}
       </ScrollView>
@@ -430,6 +513,28 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   rowActions: { flexDirection: 'row', gap: 4 },
   rowEnd: { alignItems: 'flex-end' },
+  contactActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+  },
+  contactPrimaryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  contactBtnContent: {
+    minHeight: 40,
+    paddingHorizontal: 4,
+  },
+  callBtn: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+  },
   flex1: { flex: 1 },
   alertHeading: { color: COLORS.warnText, fontWeight: '700' },
   alertRow: {
