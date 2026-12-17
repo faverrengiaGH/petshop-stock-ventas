@@ -150,7 +150,7 @@ Se diseñó un cuestionario abierto estructurado en 7 ejes:
 
 ## 10. Entrevista Transcrita - Preguntas y Respuestas
 - **Fecha:** 07-05-2026 | **Hora:** 20:00 | **Duración:** 00:45 hs
-- **Responsable:** Fulano Pérez | **Cargo:** Encargado
+- **Responsable:** Fulano Pérez (nombre anonimizado) | **Cargo:** Encargado
 
 ### 10.1 Tema 1: Organización del Personal y Distribución de Tareas
 1. **¿Cuántas personas trabajan en su tienda? ¿Tienen turnos fijos o rotativos?**  

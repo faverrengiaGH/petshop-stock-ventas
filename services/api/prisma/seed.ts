@@ -641,7 +641,7 @@ async function main() {
       data: [
         {
           idSucursal: centro.idSucursal,
-          nombre: 'Distribuidora Sur (Juan)',
+          nombre: 'Distribuidora Sur (Demo)',
           telefono: '342-555-0142',
           detalle: 'Pedidos Purina y Royal Canin los martes',
         },
